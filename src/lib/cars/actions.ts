@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getActionContext, isAdmin } from "@/lib/auth/context";
 import { isValidDayKey } from "@/lib/dates";
+import { parseNum } from "@/lib/documents/logic";
 import type { ActionResult } from "@/lib/work/types";
 
 const ok = (message?: string): ActionResult => ({ ok: true, message });
@@ -72,6 +73,7 @@ const carSchema = z.object({
   inspectionUntil: dateOrEmpty,
   roadTaxUntil: dateOrEmpty,
   insuranceUntil: dateOrEmpty,
+  kaskoUntil: dateOrEmpty.optional().default(""),
 });
 const nul = (v?: string) => (v && v.trim() ? v.trim() : null);
 
@@ -85,7 +87,7 @@ export async function saveCar(input: unknown): Promise<ActionResult> {
   const common = {
     name: d.name, plate: d.plate.toUpperCase(), vin: nul(d.vin), driver_id: nul(d.driverId),
     oil_last_km: d.oilLastKm, oil_interval_km: d.oilIntervalKm, oil_warn_km: d.oilWarnKm, reminder_days: d.reminderDays,
-    inspection_until: nul(d.inspectionUntil), road_tax_until: nul(d.roadTaxUntil), insurance_until: nul(d.insuranceUntil),
+    inspection_until: nul(d.inspectionUntil), road_tax_until: nul(d.roadTaxUntil), insurance_until: nul(d.insuranceUntil), kasko_until: nul(d.kaskoUntil),
   };
   const { error } = d.id
     ? await g.db.from("cars").update(common).eq("id", d.id).eq("company_id", g.companyId)
@@ -112,4 +114,45 @@ export async function deleteCar(carId: string): Promise<ActionResult> {
   const { error } = await g.db.from("cars").delete().eq("id", carId).eq("company_id", g.companyId);
   refresh();
   return error ? mapError(error, "Nepavyko ištrinti automobilio.") : ok("Automobilis ištrintas.");
+}
+
+
+// ---------------------------------------------------------------- remonto žurnalas (tik administratorius)
+const emptyToUndef = (v: unknown) => (v === "" || v === null ? undefined : v);
+const repairSchema = z.object({
+  id: uuid.optional(),
+  carId: uuid,
+  date: z.string().refine(isValidDayKey, "Neteisinga remonto data."),
+  km: z.preprocess(emptyToUndef, intField("Kilometražas", 0, 5_000_000).optional()),
+  title: z.string().trim().min(1, "Aprašykite, kas buvo taisoma.").max(200, "Aprašymas per ilgas."),
+  vendor: z.string().trim().max(160, "Servisas per ilgas.").optional(),
+  notes: z.string().trim().max(2000, "Pastabos per ilgos.").optional(),
+  cost: z.preprocess(
+    (v) => (typeof v === "string" || typeof v === "number" ? (String(v).trim() === "" ? 0 : parseNum(v)) : v),
+    z.number({ invalid_type_error: "Kaina: įveskite skaičių." }).min(0, "Kaina negali būti neigiama.").max(1_000_000, "Kaina per didelė."),
+  ),
+});
+
+/** Prideda arba atnaujina remonto įrašą. Kaina – eurais (su PVM), apvalinama iki centų. */
+export async function saveCarRepair(input: unknown): Promise<ActionResult> {
+  const p = repairSchema.safeParse(input);
+  if (!p.success) return fail(p.error.issues[0].message);
+  const g = await adminGuard();
+  if (bad(g)) return g;
+  const d = p.data;
+  const row = { repaired_on: d.date, km: d.km ?? null, title: d.title, vendor: nul(d.vendor), notes: nul(d.notes), cost: Math.round(d.cost * 100) / 100 };
+  const { error } = d.id
+    ? await g.db.from("car_repairs").update(row).eq("id", d.id).eq("company_id", g.companyId)
+    : await g.db.from("car_repairs").insert({ ...row, company_id: g.companyId, car_id: d.carId, created_by: g.userId });
+  refresh();
+  return error ? mapError(error, "Nepavyko išsaugoti remonto įrašo.") : ok(d.id ? "Remonto įrašas atnaujintas." : "Remontas įrašytas.");
+}
+
+export async function deleteCarRepair(id: string): Promise<ActionResult> {
+  if (!uuid.safeParse(id).success) return fail("Neteisingas įrašas.");
+  const g = await adminGuard();
+  if (bad(g)) return g;
+  const { error } = await g.db.from("car_repairs").delete().eq("id", id).eq("company_id", g.companyId);
+  refresh();
+  return error ? mapError(error, "Nepavyko ištrinti įrašo.") : ok("Remonto įrašas ištrintas.");
 }

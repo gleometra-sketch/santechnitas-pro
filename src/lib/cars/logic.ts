@@ -19,9 +19,10 @@ export type CarRow = {
   inspection_until: string | null;
   road_tax_until: string | null;
   insurance_until: string | null;
+  kasko_until: string | null;
 };
 
-export type CarAlert = { kind: "inspection" | "road_tax" | "insurance" | "oil" | "km"; level: Level; text: string };
+export type CarAlert = { kind: "inspection" | "road_tax" | "insurance" | "kasko" | "oil" | "km"; level: Level; text: string };
 
 export const REMINDER_CHOICES = [7, 14, 21] as const;
 
@@ -65,6 +66,7 @@ export function carAlerts(c: CarRow, today: string): CarAlert[] {
     deadlineAlert("inspection", "Techninė apžiūra", c.inspection_until, today),
     deadlineAlert("road_tax", "Kelių mokestis", c.road_tax_until, today),
     deadlineAlert("insurance", "Draudimas", c.insurance_until, today),
+    deadlineAlert("kasko", "Kasko", c.kasko_until, today),
   ];
   if (c.active) {
     const left = oilLeftKm(c);
@@ -122,7 +124,7 @@ function deadlineStatus(kind: CarStatus["kind"], label: string, until: string | 
   return { kind, label, value: until, detail: `Liko ${left} d.`, level: "ok" };
 }
 
-/** Penki blokai: techninė apžiūra, kelių mokestis, draudimas, tepalai, kilometražas. */
+/** Šeši blokai: techninė apžiūra, kelių mokestis, draudimas, kasko, tepalai, kilometražas. */
 export function carStatuses(c: CarRow, today: string): CarStatus[] {
   const oilNext = c.oil_last_km + c.oil_interval_km;
   const left = oilLeftKm(c);
@@ -144,7 +146,55 @@ export function carStatuses(c: CarRow, today: string): CarStatus[] {
     deadlineStatus("inspection", "Techninė apžiūra iki", c.inspection_until, today),
     deadlineStatus("road_tax", "Kelių mokestis iki", c.road_tax_until, today),
     deadlineStatus("insurance", "Draudimas iki", c.insurance_until, today),
+    deadlineStatus("kasko", "Kasko iki", c.kasko_until, today),
     oil,
     km,
   ];
+}
+
+
+// ---------------------------------------------------------------- remonto istorija ir išlaidos
+
+export type RepairRow = {
+  id: string;
+  carId: string;
+  date: string; // YYYY-MM-DD
+  km: number | null;
+  title: string;
+  vendor: string | null;
+  notes: string | null;
+  cost: number; // eurai
+};
+
+const eurFmt = new Intl.NumberFormat("lt-LT", { style: "currency", currency: "EUR" });
+export const fmtEur = (n: number) => eurFmt.format(n);
+
+export type RepairSummary = {
+  count: number;
+  total: number;
+  thisYear: number;
+  byYear: { year: string; count: number; total: number }[]; // naujausi metai pirmi
+};
+
+/** Sumos skaičiuojamos centais, kad nesikauptų slankiojo kablelio paklaidos. */
+export function summarizeRepairs(rows: RepairRow[], today: string): RepairSummary {
+  const year = today.slice(0, 4);
+  const cents = new Map<string, { count: number; cents: number }>();
+  let all = 0;
+  for (const r of rows) {
+    const c = Math.round(r.cost * 100);
+    all += c;
+    const y = r.date.slice(0, 4);
+    const e = cents.get(y) ?? { count: 0, cents: 0 };
+    e.count += 1;
+    e.cents += c;
+    cents.set(y, e);
+  }
+  const byYear = [...cents.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([y, e]) => ({ year: y, count: e.count, total: e.cents / 100 }));
+  return { count: rows.length, total: all / 100, thisYear: (cents.get(year)?.cents ?? 0) / 100, byYear };
+}
+
+/** Naujausi remontai pirmi (pagal datą, tada pagal kilometražą). */
+export function sortRepairs(rows: RepairRow[]): RepairRow[] {
+  return [...rows].sort((a, b) => (a.date === b.date ? (b.km ?? 0) - (a.km ?? 0) : a.date < b.date ? 1 : -1));
 }

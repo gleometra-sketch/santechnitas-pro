@@ -18,7 +18,7 @@ export default async function AutomobiliaiPage() {
       {error ? (
         <p role="alert" className="rounded-2xl bg-red-50 p-4 font-medium text-danger">
           {admin
-            ? "Automobilių modulis duomenų bazėje neparuoštas. Supabase SQL Editor paleiskite supabase/migrations/0015_cars.sql ir atnaujinkite puslapį."
+            ? "Automobilių modulis duomenų bazėje neparuoštas. Supabase SQL Editor paleiskite supabase/migrations/0015_cars.sql ir 0026_car_kasko_repairs.sql, tada atnaujinkite puslapį."
             : "Automobilių skiltis dar neparuošta. Kreipkitės į administratorių."}
         </p>
       ) : (

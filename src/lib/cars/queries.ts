@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SessionContext } from "@/lib/auth/context";
-import type { CarRow } from "./logic";
+import type { CarRow, RepairRow } from "./logic";
 
 const SELECT =
-  "id, name, plate, vin, driver_id, active, needs_km, km, km_date, oil_last_km, oil_interval_km, oil_warn_km, reminder_days, inspection_until, road_tax_until, insurance_until";
+  "id, name, plate, vin, driver_id, active, needs_km, km, km_date, oil_last_km, oil_interval_km, oil_warn_km, reminder_days, inspection_until, road_tax_until, insurance_until, kasko_until";
 
 export type CarsResult = { cars: CarRow[]; error: string | null };
 
@@ -38,4 +38,27 @@ export async function getCarAssignments(ctx: SessionContext): Promise<CarAssignm
   return (data ?? []).map((r: { car_id: string; driver_id: string | null; from_date: string; to_date: string | null }) => ({
     carId: r.car_id, driverId: r.driver_id, from: r.from_date, to: r.to_date,
   }));
+}
+
+export type RepairsResult = { repairs: RepairRow[]; error: string | null };
+
+/** Remontų žurnalas (administratoriui – visi įmonės, vairuotojui – tik jo automobilio; atsirenka RLS). */
+export async function getCarRepairs(ctx: SessionContext): Promise<RepairsResult> {
+  if (!ctx.company) return { repairs: [], error: null };
+  const { data, error } = await (await createClient())
+    .from("car_repairs")
+    .select("id, car_id, repaired_on, km, title, vendor, notes, cost")
+    .eq("company_id", ctx.company.id)
+    .order("repaired_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  if (error) {
+    console.error("car_repairs select:", error);
+    return { repairs: [], error: error.message };
+  }
+  type R = { id: string; car_id: string; repaired_on: string; km: number | null; title: string; vendor: string | null; notes: string | null; cost: number | string };
+  return {
+    repairs: ((data ?? []) as R[]).map((r) => ({ id: r.id, carId: r.car_id, date: r.repaired_on, km: r.km, title: r.title, vendor: r.vendor, notes: r.notes, cost: Number(r.cost) })),
+    error: null,
+  };
 }

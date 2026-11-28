@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarCarItems, carAlerts, carStatuses, daysBetween, daysToKmReminder, oilLeftKm, validateKm, type CarRow } from "../../src/lib/cars/logic";
+import { calendarCarItems, carAlerts, carStatuses, daysBetween, daysToKmReminder, oilLeftKm, sortRepairs, summarizeRepairs, validateKm, type CarRow, type RepairRow } from "../../src/lib/cars/logic";
 
 const car = (over: Partial<CarRow> = {}): CarRow => ({
   id: "c1", name: "VW Caddy", plate: "ABC 123", vin: null, driver_id: "u1", active: true, needs_km: false,
   km: 100_000, km_date: "2026-11-10", oil_last_km: 95_000, oil_interval_km: 10_000, oil_warn_km: 1_000, reminder_days: 14,
-  inspection_until: null, road_tax_until: null, insurance_until: null, ...over,
+  inspection_until: null, road_tax_until: null, insurance_until: null, kasko_until: null, ...over,
 });
 const TODAY = "2026-11-14";
 
@@ -51,9 +51,9 @@ test("neaktyvus automobilis: terminai lieka, km ir tepalų priminimų nėra", ()
   assert.deepEqual(a.map((x) => x.kind), ["insurance"]);
 });
 
-test("būsenų blokai: penki, su data, sakiniu ir spalva", () => {
+test("būsenų blokai: šeši, su data, sakiniu ir spalva", () => {
   const st = carStatuses(car({ inspection_until: "2026-11-01", road_tax_until: "2026-12-01", insurance_until: "2027-06-01", km: 104_500 }), TODAY);
-  assert.deepEqual(st.map((x) => x.kind), ["inspection", "road_tax", "insurance", "oil", "km"]);
+  assert.deepEqual(st.map((x) => x.kind), ["inspection", "road_tax", "insurance", "kasko", "oil", "km"]);
   const by = Object.fromEntries(st.map((x) => [x.kind, x]));
   assert.deepEqual([by.inspection.value, by.inspection.detail, by.inspection.level], ["2026-11-01", "Pasibaigė prieš 13 d.", "expired"]);
   assert.deepEqual([by.road_tax.detail, by.road_tax.level], ["Liko 17 d.", "warn"]);
@@ -103,4 +103,34 @@ test("kalendorius: kitų priminimų atveju forma nerodoma, kol kilometražo laik
 
 test("kalendorius: neaktyvus automobilis be terminų nerodomas ir formos neturi", () => {
   assert.deepEqual(calendarCarItems([car({ active: false, km_date: "2026-01-01" })], TODAY, "u1"), []);
+});
+
+test("kasko: terminas rodomas kaip kiti, pasibaigęs pirmas", () => {
+  const a = carAlerts(car({ kasko_until: "2026-11-10", road_tax_until: "2026-11-20" }), TODAY);
+  assert.equal(a[0].kind, "kasko");
+  assert.equal(a[0].level, "expired");
+  assert.match(a[0].text, /^Kasko: pasibaigė prieš 4 d\.$/);
+  const st = carStatuses(car({ kasko_until: "2026-12-01" }), TODAY).find((x) => x.kind === "kasko");
+  assert.deepEqual([st?.value, st?.detail, st?.level, st?.label], ["2026-12-01", "Liko 17 d.", "warn", "Kasko iki"]);
+  assert.equal(carStatuses(car(), TODAY).find((x) => x.kind === "kasko")?.level, "none");
+});
+
+const rep = (over: Partial<RepairRow>): RepairRow => ({ id: "r", carId: "c1", date: "2026-03-01", km: null, title: "Remontas", vendor: null, notes: null, cost: 0, ...over });
+
+test("remontai: sumos pagal metus be slankiojo kablelio paklaidų", () => {
+  const rows = [
+    rep({ id: "a", date: "2026-02-01", cost: 0.1 }), rep({ id: "b", date: "2026-05-01", cost: 0.2 }),
+    rep({ id: "c", date: "2025-11-01", cost: 120.5 }), rep({ id: "d", date: "2024-01-01", cost: 80 }),
+  ];
+  const s = summarizeRepairs(rows, TODAY);
+  assert.equal(s.count, 4);
+  assert.equal(s.total, 200.8);
+  assert.equal(s.thisYear, 0.3);
+  assert.deepEqual(s.byYear.map((y) => [y.year, y.total, y.count]), [["2026", 0.3, 2], ["2025", 120.5, 1], ["2024", 80, 1]]);
+});
+
+test("remontai: tuščias sąrašas ir rikiavimas (naujausi pirmi)", () => {
+  assert.deepEqual(summarizeRepairs([], TODAY), { count: 0, total: 0, thisYear: 0, byYear: [] });
+  const sorted = sortRepairs([rep({ id: "old", date: "2026-01-01" }), rep({ id: "new", date: "2026-06-01" }), rep({ id: "newer-km", date: "2026-06-01", km: 5 })]);
+  assert.deepEqual(sorted.map((r) => r.id), ["newer-km", "new", "old"]);
 });
