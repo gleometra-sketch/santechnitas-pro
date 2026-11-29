@@ -13,18 +13,19 @@ export type DriverOption = { userId: string; name: string };
 type Form = {
   id?: string; name: string; plate: string; vin: string; driverId: string; km: string;
   oilLastKm: string; oilIntervalKm: string; oilWarnKm: string; reminderDays: string;
-  inspectionUntil: string; roadTaxUntil: string; insuranceUntil: string; kaskoUntil: string;
+  inspectionUntil: string; roadTaxUntil: string; insuranceUntil: string; kaskoUntil: string; kaskoPolicy: string; insurancePolicy: string;
 };
 type Note = { ok: boolean; text: string } | null;
 
 const EMPTY: Form = {
   name: "", plate: "", vin: "", driverId: "", km: "", oilLastKm: "0", oilIntervalKm: "10000", oilWarnKm: "1000",
-  reminderDays: "14", inspectionUntil: "", roadTaxUntil: "", insuranceUntil: "", kaskoUntil: "",
+  reminderDays: "14", inspectionUntil: "", roadTaxUntil: "", insuranceUntil: "", kaskoUntil: "", kaskoPolicy: "", insurancePolicy: "",
 };
 const fromCar = (c: CarRow): Form => ({
   id: c.id, name: c.name, plate: c.plate, vin: c.vin ?? "", driverId: c.driver_id ?? "", km: String(c.km),
   oilLastKm: String(c.oil_last_km), oilIntervalKm: String(c.oil_interval_km), oilWarnKm: String(c.oil_warn_km),
   reminderDays: String(c.reminder_days), inspectionUntil: c.inspection_until ?? "", roadTaxUntil: c.road_tax_until ?? "", insuranceUntil: c.insurance_until ?? "", kaskoUntil: c.kasko_until ?? "",
+  kaskoPolicy: c.kasko_policy ?? "", insurancePolicy: c.insurance_policy ?? "",
 });
 
 function CarForm({ initial, drivers, isNew, onMsg, onDone }: { initial: Form; drivers: DriverOption[]; isNew: boolean; onMsg: (m: Note) => void; onDone?: () => void }) {
@@ -55,7 +56,9 @@ function CarForm({ initial, drivers, isNew, onMsg, onDone }: { initial: Form; dr
       <Field label="Techninė apžiūra iki"><input type="date" value={f.inspectionUntil} onChange={set("inspectionUntil")} className={inputCls} /></Field>
       <Field label="Kelių mokestis iki"><input type="date" value={f.roadTaxUntil} onChange={set("roadTaxUntil")} className={inputCls} /></Field>
       <Field label="Draudimas iki"><input type="date" value={f.insuranceUntil} onChange={set("insuranceUntil")} className={inputCls} /></Field>
+      <Field label="Draudimo poliso Nr. (neprivaloma)"><input value={f.insurancePolicy} onChange={set("insurancePolicy")} className={inputCls} /></Field>
       <Field label="Kasko iki"><input type="date" value={f.kaskoUntil} onChange={set("kaskoUntil")} className={inputCls} /></Field>
+      <Field label="Kasko poliso Nr. (neprivaloma)"><input value={f.kaskoPolicy} onChange={set("kaskoPolicy")} className={inputCls} /></Field>
       <Field label="Priminti įvesti kilometražą">
         <select value={f.reminderDays} onChange={set("reminderDays")} className={inputCls}>
           {REMINDER_CHOICES.map((d) => <option key={d} value={d}>kas {d} d.</option>)}
@@ -114,7 +117,7 @@ export default function CarsAdmin({ cars, drivers, assignments, repairs = [], to
       {adding && <div className="rounded-2xl bg-white p-4 shadow-card"><CarForm initial={EMPTY} drivers={drivers} isNew onMsg={setMsg} onDone={() => setAdding(false)} /></div>}
       {repairs.length > 0 && (
         <section className="rounded-2xl bg-white p-3 shadow-card">
-          <p className="text-sm font-bold text-muted">Remonto išlaidos (visi automobiliai)</p>
+          <p className="text-sm font-bold text-muted">Išlaidos ir remontai (visi automobiliai)</p>
           <p className="text-base font-extrabold tabular-nums">Šiais metais {fmtEur(all.thisYear)} <span className="font-semibold text-muted">· iš viso {fmtEur(all.total)} ({all.count} įr.)</span></p>
         </section>
       )}

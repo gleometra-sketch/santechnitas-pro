@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SessionContext } from "@/lib/auth/context";
-import type { CarRow, RepairRow } from "./logic";
+import { isRepairCategory, type CarRow, type RepairRow } from "./logic";
 
 const SELECT =
-  "id, name, plate, vin, driver_id, active, needs_km, km, km_date, oil_last_km, oil_interval_km, oil_warn_km, reminder_days, inspection_until, road_tax_until, insurance_until, kasko_until";
+  "id, name, plate, vin, driver_id, active, needs_km, km, km_date, oil_last_km, oil_interval_km, oil_warn_km, reminder_days, inspection_until, road_tax_until, insurance_until, kasko_until, kasko_policy, insurance_policy";
 
 export type CarsResult = { cars: CarRow[]; error: string | null };
 
@@ -47,7 +47,7 @@ export async function getCarRepairs(ctx: SessionContext): Promise<RepairsResult>
   if (!ctx.company) return { repairs: [], error: null };
   const { data, error } = await (await createClient())
     .from("car_repairs")
-    .select("id, car_id, repaired_on, km, title, vendor, notes, cost")
+    .select("id, car_id, category, repaired_on, km, title, vendor, notes, cost")
     .eq("company_id", ctx.company.id)
     .order("repaired_on", { ascending: false })
     .order("created_at", { ascending: false })
@@ -56,9 +56,9 @@ export async function getCarRepairs(ctx: SessionContext): Promise<RepairsResult>
     console.error("car_repairs select:", error);
     return { repairs: [], error: error.message };
   }
-  type R = { id: string; car_id: string; repaired_on: string; km: number | null; title: string; vendor: string | null; notes: string | null; cost: number | string };
+  type R = { id: string; car_id: string; category: string; repaired_on: string; km: number | null; title: string; vendor: string | null; notes: string | null; cost: number | string };
   return {
-    repairs: ((data ?? []) as R[]).map((r) => ({ id: r.id, carId: r.car_id, date: r.repaired_on, km: r.km, title: r.title, vendor: r.vendor, notes: r.notes, cost: Number(r.cost) })),
+    repairs: ((data ?? []) as R[]).map((r) => ({ id: r.id, carId: r.car_id, category: isRepairCategory(r.category) ? r.category : "other", date: r.repaired_on, km: r.km, title: r.title, vendor: r.vendor, notes: r.notes, cost: Number(r.cost) })),
     error: null,
   };
 }

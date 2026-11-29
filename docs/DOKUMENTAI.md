@@ -2,7 +2,7 @@
 
 Migracija: `supabase/migrations/0020_documents.sql`. Paleisti Supabase SQL Editor po `0016_estimates.sql` (numeriai 0017–0019 sąmoningai praleisti, žr. `supabase/migrations/README.md`; migracija pati sukuria pagalbinę funkciją `notify_admins`, jei jos nėra). Jai reikia anksčiau paleistų `0001`–`0003` ir `0014_notifications`.
 
-**Aplinkos kintamieji** (Cloudflare → Variables and Secrets): `SUPABASE_SERVICE_ROLE_KEY` (viešas kliento puslapis skaito ir įrašo atsakymą per serverį) ir `NEXT_PUBLIC_APP_URL` (iš jo sudaroma nuoroda klientui; jei nenurodytas, imamas svetainės adresas iš užklausos). Skiltis: Valdymas → Dokumentai ir objekto kortelėje „Sąmatos ir sutartys“.
+**Aplinkos kintamieji** (Cloudflare → Variables and Secrets): `SUPABASE_SERVICE_ROLE_KEY` (viešas kliento puslapis skaito ir įrašo atsakymą per serverį) ir `NEXT_PUBLIC_APP_URL` (iš jo sudaroma nuoroda klientui; jei nenurodytas arba nurodytas localhost, imamas svetainės adresas iš užklausos). Svarbu: `NEXT_PUBLIC_*` kintamieji įrašomi build metu, todėl juos reikia nurodyti `.env.local` faile prieš `npm run deploy`, o ne tik Cloudflare. Skiltis: Valdymas → Dokumentai ir objekto kortelėje „Sąmatos ir sutartys“.
 
 ## Kaip tai veikia
 1. **Įmonės rekvizitai** (Dokumentai → apačioje „Įmonės rekvizitai“): pavadinimas, kodas, PVM kodas, adresas, telefonas, el. paštas, IBAN. Rodomi klientui; išsiuntus dokumentą jų kopija nebesikeičia.

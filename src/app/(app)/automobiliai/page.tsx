@@ -1,7 +1,7 @@
 import CarsOverview from "@/components/CarsOverview";
 import UpgradeNotice from "@/components/plans/UpgradeNotice";
 import { isAdmin, requireContext } from "@/lib/auth/context";
-import { getCarsResult } from "@/lib/cars/queries";
+import { getCarRepairs, getCarsResult } from "@/lib/cars/queries";
 import { todayKey } from "@/lib/dates";
 import { canUse } from "@/lib/plans";
 
@@ -11,7 +11,7 @@ export default async function AutomobiliaiPage() {
   const ctx = await requireContext();
   const admin = isAdmin(ctx.role);
   if (!canUse(ctx.plan, "cars")) return <UpgradeNotice feature="cars" admin={admin} />;
-  const { cars, error } = await getCarsResult(ctx);
+  const [{ cars, error }, { repairs }] = await Promise.all([getCarsResult(ctx), getCarRepairs(ctx)]); // remontų klaida (nepaleista migracija) tik paslepia istoriją
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold sm:text-3xl">Automobiliai</h1>
@@ -22,7 +22,7 @@ export default async function AutomobiliaiPage() {
             : "Automobilių skiltis dar neparuošta. Kreipkitės į administratorių."}
         </p>
       ) : (
-        <CarsOverview cars={cars} today={todayKey()} userId={ctx.userId} admin={admin} />
+        <CarsOverview cars={cars} today={todayKey()} userId={ctx.userId} admin={admin} repairs={repairs} />
       )}
     </div>
   );

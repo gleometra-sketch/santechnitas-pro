@@ -41,7 +41,7 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   if (!name.success) return { error: firstError(name.error) };
   if (!email.success) return { error: firstError(email.error) };
   if (!password.success) return { error: firstError(password.error) };
-  if (formData.get("consent") !== "on") return { error: "Pažymėkite, kad susipažinote su privatumo politika" };
+  if (formData.get("consent") !== "on") return { error: "Pažymėkite, kad sutinkate su naudojimo sąlygomis ir susipažinote su privatumo politika" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

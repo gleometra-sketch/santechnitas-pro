@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarCarItems, carAlerts, carStatuses, daysBetween, daysToKmReminder, oilLeftKm, sortRepairs, summarizeRepairs, validateKm, type CarRow, type RepairRow } from "../../src/lib/cars/logic";
+import { categoryLabel, isRepairCategory, calendarCarItems, carAlerts, carStatuses, daysBetween, daysToKmReminder, oilLeftKm, sortRepairs, summarizeRepairs, validateKm, type CarRow, type RepairRow } from "../../src/lib/cars/logic";
 
 const car = (over: Partial<CarRow> = {}): CarRow => ({
   id: "c1", name: "VW Caddy", plate: "ABC 123", vin: null, driver_id: "u1", active: true, needs_km: false,
   km: 100_000, km_date: "2026-11-10", oil_last_km: 95_000, oil_interval_km: 10_000, oil_warn_km: 1_000, reminder_days: 14,
-  inspection_until: null, road_tax_until: null, insurance_until: null, kasko_until: null, ...over,
+  inspection_until: null, road_tax_until: null, insurance_until: null, kasko_until: null, kasko_policy: null, insurance_policy: null, ...over,
 });
 const TODAY = "2026-11-14";
 
@@ -115,7 +115,7 @@ test("kasko: terminas rodomas kaip kiti, pasibaigęs pirmas", () => {
   assert.equal(carStatuses(car(), TODAY).find((x) => x.kind === "kasko")?.level, "none");
 });
 
-const rep = (over: Partial<RepairRow>): RepairRow => ({ id: "r", carId: "c1", date: "2026-03-01", km: null, title: "Remontas", vendor: null, notes: null, cost: 0, ...over });
+const rep = (over: Partial<RepairRow>): RepairRow => ({ id: "r", carId: "c1", category: "repair", date: "2026-03-01", km: null, title: "Remontas", vendor: null, notes: null, cost: 0, ...over });
 
 test("remontai: sumos pagal metus be slankiojo kablelio paklaidų", () => {
   const rows = [
@@ -130,7 +130,26 @@ test("remontai: sumos pagal metus be slankiojo kablelio paklaidų", () => {
 });
 
 test("remontai: tuščias sąrašas ir rikiavimas (naujausi pirmi)", () => {
-  assert.deepEqual(summarizeRepairs([], TODAY), { count: 0, total: 0, thisYear: 0, byYear: [] });
+  assert.deepEqual(summarizeRepairs([], TODAY), { count: 0, total: 0, thisYear: 0, byYear: [], byCategory: [] });
   const sorted = sortRepairs([rep({ id: "old", date: "2026-01-01" }), rep({ id: "new", date: "2026-06-01" }), rep({ id: "newer-km", date: "2026-06-01", km: 5 })]);
   assert.deepEqual(sorted.map((r) => r.id), ["newer-km", "new", "old"]);
+});
+
+test("išlaidų kategorijos: sumos pagal kategoriją, didžiausia pirma", () => {
+  const s = summarizeRepairs([
+    rep({ id: "a", category: "kasko", cost: 300 }), rep({ id: "b", category: "repair", cost: 120.5 }),
+    rep({ id: "c", category: "repair", cost: 79.5 }), rep({ id: "d", category: "tires", cost: 400 }),
+  ], TODAY);
+  assert.deepEqual(s.byCategory.map((c) => [c.category, c.total, c.count]), [["tires", 400, 1], ["kasko", 300, 1], ["repair", 200, 2]]);
+  assert.equal(categoryLabel("kasko"), "Kasko");
+  assert.equal(categoryLabel("nežinoma"), "Kita");
+  assert.equal(isRepairCategory("tires"), true);
+  assert.equal(isRepairCategory("x"), false);
+});
+
+test("poliso numeris rodomas kasko ir draudimo bloko papildomoje eilutėje", () => {
+  const st = carStatuses(car({ kasko_until: "2027-01-01", kasko_policy: "KS-123", insurance_until: "2027-02-01", insurance_policy: "OCTA-9" }), TODAY);
+  assert.equal(st.find((x) => x.kind === "kasko")?.meta, "Polisas KS-123");
+  assert.equal(st.find((x) => x.kind === "insurance")?.meta, "Polisas OCTA-9");
+  assert.equal(carStatuses(car(), TODAY).find((x) => x.kind === "kasko")?.meta, undefined);
 });

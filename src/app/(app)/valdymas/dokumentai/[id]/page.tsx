@@ -9,7 +9,7 @@ import { requireContext } from "@/lib/auth/context";
 import { todayKey } from "@/lib/dates";
 import { getCompanyProfile, getContractTemplate, getDocumentDetail, getDocuments, getWorkSummaries } from "@/lib/documents/queries";
 import { getCatalog, getEstimateList } from "@/lib/estimates/queries";
-import type { DocKind } from "@/lib/documents/logic";
+import { isLocalUrl, type DocKind } from "@/lib/documents/logic";
 import type { DocumentDetail } from "@/lib/documents/types";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +59,9 @@ export default async function DokumentoPuslapis({ params, searchParams }: {
   if (doc.status === "draft") {
     return <div className="space-y-4">{back}<DocumentEditor initial={fromDoc(doc)} projects={projects} estimates={estimates} seller={seller} today={today} catalog={catalog.rows} mainEstimates={mainEstimates} workSummaries={workSummaries} template={template} /></div>;
   }
-  const origin = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "") || `https://${(await headers()).get("host") ?? "localhost:3000"}`;
+  const envUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  // Jei build metu liko localhost, imame tikrą svetainės adresą iš užklausos (kad nuoroda klientui visada veiktų).
+  const origin = envUrl && !isLocalUrl(envUrl) ? envUrl : `https://${(await headers()).get("host") ?? "localhost:3000"}`;
   const url = doc.publicToken ? `${origin}/d/${doc.publicToken}` : null;
   return (
     <div className="space-y-4">

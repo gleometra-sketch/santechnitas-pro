@@ -48,13 +48,33 @@ export function isQuietNow(start: string | null, end: string | null, tz: string,
 }
 
 /**
+ * Kada baigsis tylos valandos (pirmas 5 min. žingsnis, kai jau nebe tyla). null – jei per parą nesibaigia
+ * (pvz. neteisingi nustatymai). Naudojama atidėtiems pranešimams.
+ */
+export function nextQuietEnd(start: string | null, end: string | null, tz: string, now = new Date()): Date | null {
+  if (!isQuietNow(start, end, tz, now)) return now;
+  for (let i = 1; i <= 288; i++) {
+    const t = new Date(now.getTime() + i * 5 * 60_000);
+    if (!isQuietNow(start, end, tz, t)) return t;
+  }
+  return null;
+}
+
+/** Naudotojo tylos valandų pabaiga (kada galima siųsti atidėtą pranešimą). Nenustačius – dabar. */
+export async function quietRetryAt(supabase: SupabaseClient, userId: string, now = new Date()): Promise<Date> {
+  const { data } = await supabase.from("notification_settings").select("quiet_start, quiet_end, timezone").eq("user_id", userId).maybeSingle();
+  const at = nextQuietEnd(data?.quiet_start ?? null, data?.quiet_end ?? null, data?.timezone ?? "Europe/Vilnius", now);
+  return at ?? new Date(now.getTime() + 60 * 60_000);
+}
+
+/**
  * Išsiunčia įvykį naudotojui pagal jo nustatymus.
  * `supabase` turi būti serverio klientas su service role raktu.
  * Pranešama tik aktyviems įmonės nariams.
  */
 export async function notify(
   supabase: SupabaseClient,
-  args: { companyId: string; userId: string; event: EventType; payload: Payload },
+  args: { companyId: string; userId: string; event: EventType; payload: Payload; onlyChannels?: Channel[] },
 ) {
   const { companyId, userId, event, payload } = args;
   const def = eventDef(event);
@@ -84,9 +104,9 @@ export async function notify(
   const settings = settingsRes.data;
   const quiet = isQuietNow(settings?.quiet_start ?? null, settings?.quiet_end ?? null, settings?.timezone ?? "Europe/Vilnius");
 
-  const wanted = (["inapp", "push", "telegram", "email", "sms"] as Channel[]).filter((ch) =>
-    explicit.has(ch) ? explicit.get(ch) : (def.defaults as readonly Channel[]).includes(ch),
-  );
+  const wanted = (["inapp", "push", "telegram", "email", "sms"] as Channel[])
+    .filter((ch) => (explicit.has(ch) ? explicit.get(ch) : (def.defaults as readonly Channel[]).includes(ch)))
+    .filter((ch) => !args.onlyChannels || args.onlyChannels.includes(ch));
 
   const log: LogRow[] = [];
   const base = { company_id: companyId, user_id: userId, event_type: event };
@@ -119,7 +139,7 @@ export async function notify(
       continue;
     }
     if (ch !== "inapp" && quiet && !def.urgent) {
-      // TODO (cron žingsnis): perskaityti 'deferred' įrašus ir išsiųsti pasibaigus tylos valandoms
+      // Atidėta: dispatchOutbox įrašo naują eilės eilutę (not_before = tylos valandų pabaiga) ir išsiunčia vėliau.
       log.push({ ...base, channel: ch, status: "deferred", detail: "tylos valandos" });
       continue;
     }

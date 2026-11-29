@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActionContext, isAdmin } from "@/lib/auth/context";
 import { isValidDayKey } from "@/lib/dates";
-import { parseNum } from "./logic";
+import { isLocalUrl, parseNum } from "./logic";
 import { learnFromItems } from "@/lib/estimates/learn";
 
 export type DocResult = { ok: true; message?: string; id?: string; url?: string; estimateId?: string } | { ok: false; error: string };
@@ -164,8 +164,9 @@ export async function saveDocument(input: unknown): Promise<DocResult> {
 }
 
 async function origin() {
+  // NEXT_PUBLIC_APP_URL įrašomas build metu; jei ten liko localhost, naudojame tikrą svetainės adresą iš užklausos.
   const env = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (env) return env;
+  if (env && !isLocalUrl(env)) return env;
   const h = await headers();
   return `https://${h.get("host") ?? "localhost:3000"}`;
 }

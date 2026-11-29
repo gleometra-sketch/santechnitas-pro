@@ -18,3 +18,10 @@ Automobilių modulis: kortelė, terminai (techninė apžiūra, kelių mokestis, 
 - Pakeitus vairuotoją arba vėl aktyvavus automobilį, reikalingas naujas rodmuo.
 - „Neaktyvus“: kilometražo ir tepalų priminimai sustabdomi, o terminų (TA, kelių mokestis, draudimas) lieka; vairuotojo priskyrimas nesikeičia.
 - Terminų priminimai siunčiami vairuotojui ir administratoriams likus 30, 14, 7 d. ir kai pasibaigia; kilometražo – vairuotojui kas 7/14/21 d.; tepalų – vairuotojui ir administratoriams.
+
+## Kasko ir remonto istorija (migracija 0026)
+
+- **Kasko:** automobilio formoje laukas „Kasko iki“. Kortelėje atskiras būsenos blokas, priminimai (30, 14, 7 d. ir po termino) kaip TA, kelių mokesčiui ir draudimui (`car_reminders_run`).
+- **Remonto žurnalas:** lentelė `car_repairs` (data, km, kas taisyta, servisas, kaina €, pastabos). Valdymas → Automobiliai: kiekvienoje kortelėje skiltis „Remontas ir išlaidos“ su sumomis „šiais metais“, „iš viso“ ir pagal metus; viršuje visų automobilių suma.
+- Teisės: įrašus kuria, keičia ir trina tik administratorius; vairuotojas duomenų bazėje gali skaityti savo automobilio įrašus.
+- Prieš diegiant kodą paleiskite `supabase/migrations/0026_car_kasko_repairs.sql`, nes kodas jau prašo stulpelio `kasko_until`.

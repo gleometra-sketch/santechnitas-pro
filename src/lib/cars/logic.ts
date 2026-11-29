@@ -20,6 +20,8 @@ export type CarRow = {
   road_tax_until: string | null;
   insurance_until: string | null;
   kasko_until: string | null;
+  kasko_policy: string | null;
+  insurance_policy: string | null;
 };
 
 export type CarAlert = { kind: "inspection" | "road_tax" | "insurance" | "kasko" | "oil" | "km"; level: Level; text: string };
@@ -115,13 +117,14 @@ export type CarStatus = {
   level: StatusLevel;
 };
 
-function deadlineStatus(kind: CarStatus["kind"], label: string, until: string | null, today: string): CarStatus {
-  if (!until) return { kind, label, value: "Nenurodyta", detail: "Data neįvesta", level: "none" };
+function deadlineStatus(kind: CarStatus["kind"], label: string, until: string | null, today: string, policy?: string | null): CarStatus {
+  const meta = policy ? `Polisas ${policy}` : undefined;
+  if (!until) return { kind, label, value: "Nenurodyta", detail: "Data neįvesta", meta, level: "none" };
   const left = daysBetween(today, until);
-  if (left < 0) return { kind, label, value: until, detail: `Pasibaigė prieš ${-left} d.`, level: "expired" };
-  if (left === 0) return { kind, label, value: until, detail: "Baigiasi šiandien", level: "warn" };
-  if (left <= 30) return { kind, label, value: until, detail: `Liko ${left} d.`, level: "warn" };
-  return { kind, label, value: until, detail: `Liko ${left} d.`, level: "ok" };
+  if (left < 0) return { kind, label, value: until, detail: `Pasibaigė prieš ${-left} d.`, meta, level: "expired" };
+  if (left === 0) return { kind, label, value: until, detail: "Baigiasi šiandien", meta, level: "warn" };
+  if (left <= 30) return { kind, label, value: until, detail: `Liko ${left} d.`, meta, level: "warn" };
+  return { kind, label, value: until, detail: `Liko ${left} d.`, meta, level: "ok" };
 }
 
 /** Šeši blokai: techninė apžiūra, kelių mokestis, draudimas, kasko, tepalai, kilometražas. */
@@ -145,8 +148,8 @@ export function carStatuses(c: CarRow, today: string): CarStatus[] {
   return [
     deadlineStatus("inspection", "Techninė apžiūra iki", c.inspection_until, today),
     deadlineStatus("road_tax", "Kelių mokestis iki", c.road_tax_until, today),
-    deadlineStatus("insurance", "Draudimas iki", c.insurance_until, today),
-    deadlineStatus("kasko", "Kasko iki", c.kasko_until, today),
+    deadlineStatus("insurance", "Draudimas iki", c.insurance_until, today, c.insurance_policy),
+    deadlineStatus("kasko", "Kasko iki", c.kasko_until, today, c.kasko_policy),
     oil,
     km,
   ];
@@ -155,9 +158,24 @@ export function carStatuses(c: CarRow, today: string): CarStatus[] {
 
 // ---------------------------------------------------------------- remonto istorija ir išlaidos
 
+export const REPAIR_CATEGORIES = [
+  { id: "repair", label: "Remontas" },
+  { id: "service", label: "Techninė priežiūra (tepalai ir kt.)" },
+  { id: "tires", label: "Padangos" },
+  { id: "inspection", label: "Techninė apžiūra" },
+  { id: "road_tax", label: "Kelių mokestis" },
+  { id: "insurance", label: "Draudimas" },
+  { id: "kasko", label: "Kasko" },
+  { id: "other", label: "Kita" },
+] as const;
+export type RepairCategory = (typeof REPAIR_CATEGORIES)[number]["id"];
+export const isRepairCategory = (v: unknown): v is RepairCategory => REPAIR_CATEGORIES.some((c) => c.id === v);
+export const categoryLabel = (id: string) => REPAIR_CATEGORIES.find((c) => c.id === id)?.label ?? "Kita";
+
 export type RepairRow = {
   id: string;
   carId: string;
+  category: RepairCategory;
   date: string; // YYYY-MM-DD
   km: number | null;
   title: string;
@@ -174,6 +192,7 @@ export type RepairSummary = {
   total: number;
   thisYear: number;
   byYear: { year: string; count: number; total: number }[]; // naujausi metai pirmi
+  byCategory: { category: RepairCategory; count: number; total: number }[]; // didžiausia suma pirma
 };
 
 /** Sumos skaičiuojamos centais, kad nesikauptų slankiojo kablelio paklaidos. */
@@ -181,6 +200,7 @@ export function summarizeRepairs(rows: RepairRow[], today: string): RepairSummar
   const year = today.slice(0, 4);
   const cents = new Map<string, { count: number; cents: number }>();
   let all = 0;
+  const cats = new Map<RepairCategory, { count: number; cents: number }>();
   for (const r of rows) {
     const c = Math.round(r.cost * 100);
     all += c;
@@ -189,9 +209,14 @@ export function summarizeRepairs(rows: RepairRow[], today: string): RepairSummar
     e.count += 1;
     e.cents += c;
     cents.set(y, e);
+    const ce = cats.get(r.category) ?? { count: 0, cents: 0 };
+    ce.count += 1;
+    ce.cents += c;
+    cats.set(r.category, ce);
   }
   const byYear = [...cents.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([y, e]) => ({ year: y, count: e.count, total: e.cents / 100 }));
-  return { count: rows.length, total: all / 100, thisYear: (cents.get(year)?.cents ?? 0) / 100, byYear };
+  const byCategory = [...cats.entries()].sort((a, b) => b[1].cents - a[1].cents).map(([category, e]) => ({ category, count: e.count, total: e.cents / 100 }));
+  return { count: rows.length, total: all / 100, thisYear: (cents.get(year)?.cents ?? 0) / 100, byYear, byCategory };
 }
 
 /** Naujausi remontai pirmi (pagal datą, tada pagal kilometražą). */

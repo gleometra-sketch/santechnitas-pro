@@ -18,7 +18,7 @@ export default function SharePanel({ url, kind, number, clientName, email, phone
       <p className="break-all rounded-xl bg-white p-3 text-sm">{url}</p>
       {isLocalUrl(url) && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">
-          Ši nuoroda veda į jūsų kompiuterį (localhost), todėl klientas jos neatidarys. Atidarykite šį dokumentą tikroje svetainėje ir nuorodą nukopijuokite iš ten, o Cloudflare nustatykite NEXT_PUBLIC_APP_URL.
+          Ši nuoroda veda į jūsų kompiuterį (localhost), todėl klientas jos neatidarys. Atidarykite šį dokumentą tikroje svetainėje (ne localhost) ir nuorodą nukopijuokite iš ten. Nuolatiniam sprendimui .env.local faile nurodykite NEXT_PUBLIC_APP_URL ir iš naujo paleiskite npm run deploy.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">

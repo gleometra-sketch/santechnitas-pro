@@ -2,16 +2,20 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { EVENTS, eventDef, type EventType } from "../../src/lib/notifications/events";
 import { isCategory } from "../../src/lib/telegram/core";
-import { isQuietNow, notify } from "../../src/lib/notifications/notify";
+import { isQuietNow, nextQuietEnd, notify } from "../../src/lib/notifications/notify";
+import { dispatchOutbox } from "../../src/lib/notifications/dispatch";
 
 /* Mažas Supabase klientas testams: grandinė from().select().eq()... grąžina eilutes pagal lentelę. */
 type Row = Record<string, unknown>;
 function fakeDb(tables: Record<string, Row[]>) {
   const inserted: Record<string, Row[]> = {};
   const deleted: string[] = [];
+  const updated: Record<string, Row[]> = {};
   const client = {
     inserted,
     deleted,
+    updated,
+    rpc: (fn: string) => Promise.resolve({ data: (tables as Record<string, Row[]>)[`rpc:${fn}`] ?? [], error: null }),
     from(name: string) {
       let rows = tables[name] ?? [];
       const b: any = {
@@ -20,6 +24,7 @@ function fakeDb(tables: Record<string, Row[]>) {
         limit: () => b,
         maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
         insert: (v: Row | Row[]) => { (inserted[name] ??= []).push(...(Array.isArray(v) ? v : [v])); return Promise.resolve({ error: null }); },
+        update: (v: Row) => { (updated[name] ??= []).push(v); return b; },
         delete: () => { deleted.push(name); return b; },
         then: (res: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(res),
       };
@@ -143,4 +148,52 @@ test("dokumentų pranešimus Telegram galima išjungti kategorija „dokumentai�
   assert.equal(status(log, "inapp"), "sent");
   assert.equal(status(log, "telegram"), "skipped");
   assert.equal(sent.length, 0);
+});
+
+// Tylos langas, kuris tikrai apima dabartinį momentą (Lietuvos laiku): nuo prieš valandą iki už valandos.
+function quietAroundNow(): { start: string; end: string } {
+  const f = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vilnius", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  const now = Date.now();
+  return { start: f(new Date(now - 3600_000)), end: f(new Date(now + 3600_000)) };
+}
+
+test("nextQuietEnd: grąžina pirmą momentą po tylos valandų (5 min. tikslumu)", () => {
+  const now = new Date("2026-01-10T20:30:00Z"); // 22:30 Vilniuje, langas 21:00–07:00 → baigiasi 07:00 (05:00Z)
+  const end = nextQuietEnd("21:00", "07:00", "Europe/Vilnius", now);
+  assert.ok(end);
+  assert.equal(end!.toISOString(), "2026-01-11T05:00:00.000Z");
+  const free = new Date("2026-01-10T09:00:00Z");
+  assert.equal(nextQuietEnd("21:00", "07:00", "Europe/Vilnius", free)?.getTime(), free.getTime());
+  assert.equal(nextQuietEnd(null, null, "Europe/Vilnius", now)?.getTime(), now.getTime());
+});
+
+test("tylos valandos: Telegram (ne skubus įvykis) atidedamas, programos pranešimas išsiunčiamas iškart; skubus siunčiamas iškart", async () => {
+  const q = quietAroundNow();
+  const db = fakeDb({ ...admin(), notification_settings: [{ user_id: "adm", quiet_start: q.start, quiet_end: q.end, timezone: "Europe/Vilnius" }] });
+  const log = await notify(db as never, { companyId: CO, userId: "adm", event: "car_oil", payload: { title: "TA", body: "x" } });
+  assert.equal(status(log, "inapp"), "sent");
+  assert.equal(status(log, "telegram"), "deferred");
+  assert.equal(sent.length, 0);
+  const urgent = await notify(db as never, { companyId: CO, userId: "adm", event: "car_deadline", payload: { title: "TA", body: "x" } });
+  assert.equal(status(urgent, "telegram"), "sent"); // terminai skubūs: tylos valandos netaikomos
+});
+
+test("onlyChannels: pakartotinis siuntimas nebesiunčia programos pranešimo antrą kartą", async () => {
+  const db = fakeDb(admin());
+  const log = await notify(db as never, { companyId: CO, userId: "adm", event: "car_oil", payload: { title: "TA", body: "x" }, onlyChannels: ["telegram"] });
+  assert.equal(log.find((l) => l.channel === "inapp"), undefined);
+  assert.equal(status(log, "telegram"), "sent");
+});
+
+test("dispatchOutbox: tylos valandomis atidėtas Telegram įrašomas į eilę su not_before", async () => {
+  const q = quietAroundNow();
+  const row = { id: 1, company_id: CO, user_id: "adm", event_type: "car_oil", title: "TA", body: "x", data: {}, only_channels: null };
+  const db = fakeDb({ ...admin(), "rpc:claim_notification_outbox": [row], notification_settings: [{ user_id: "adm", quiet_start: q.start, quiet_end: q.end, timezone: "Europe/Vilnius" }] });
+  const res = await dispatchOutbox(db as never, 5);
+  assert.deepEqual(res, { claimed: 1, ok: 1, failed: 0 });
+  const queued = db.inserted["notification_outbox"]?.[0];
+  assert.ok(queued, "nauja eilės eilutė");
+  assert.deepEqual(queued.only_channels, ["telegram"]);
+  assert.ok(new Date(queued.not_before as string).getTime() > Date.now());
+  assert.equal(db.updated["notification_outbox"]?.length, 1); // originalas pažymėtas apdorotu
 });

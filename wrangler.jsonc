@@ -3,11 +3,11 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-11",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },"ai": { "binding": "AI" },
-    "observability": { "enabled": true },
-	"keep_vars": true,
-  "vars": 
-{   
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "keep_vars": true,
+  "vars": {
     "TELEGRAM_BOT_USERNAME": "DarboRitmasBot",
     "PADDLE_ENV": "sandbox",
     "PADDLE_CLIENT_TOKEN": "test_a9d5a23c61a3b3c100fc59a5782",
@@ -17,10 +17,9 @@
     "PADDLE_PRICE_PRO_YEARLY": "pri_01m81ppbjjqmt38761a270c1fj",
     "PADDLE_PRICE_VERSLUI_MONTHLY": "pri_01m81pqafzr3zaf9dg4ge5b78j",
     "PADDLE_PRICE_VERSLUI_YEARLY": "pri_01m81pqw9v00zfv2nzb1apxr3b",
-    "TELEGRAM_BOT_USERNAME": "DarboRitmasBot",
     "LEGAL_NAME": "Arentas Mikalčius",
-    "LEGAL_CODE": "pazymos numeris kai bus",
+    "LEGAL_CODE": "",
     "LEGAL_ADDRESS": "Klaipėdos g. 94-6, LT-37382 Panevėžys",
     "LEGAL_EMAIL": "info@darboritmas.lt"
-    }
+  }
 }

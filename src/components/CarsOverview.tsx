@@ -1,13 +1,13 @@
 import Link from "next/link";
 import CarKmForm from "@/components/CarKmForm";
 import CarStatusTiles from "@/components/CarStatusTiles";
-import type { CarRow } from "@/lib/cars/logic";
+import { categoryLabel, sortRepairs, type CarRow, type RepairRow } from "@/lib/cars/logic";
 
 /**
  * Automobilių skiltis visiems: vairuotojas mato savo automobilį ir įveda kilometražą,
  * administratorius mato visus įmonės automobilius ir nuorodą į tvarkymą.
  */
-export default function CarsOverview({ cars, today, userId, admin }: { cars: CarRow[]; today: string; userId: string; admin: boolean }) {
+export default function CarsOverview({ cars, today, userId, admin, repairs = [] }: { cars: CarRow[]; today: string; userId: string; admin: boolean; repairs?: RepairRow[] }) {
   return (
     <div className="space-y-3">
       {admin && (
@@ -22,6 +22,7 @@ export default function CarsOverview({ cars, today, userId, admin }: { cars: Car
       )}
       {cars.map((car) => {
         const mine = car.driver_id === userId;
+        const history = sortRepairs(repairs.filter((r) => r.carId === car.id)).slice(0, 30);
         return (
           <article key={car.id} className="rounded-2xl bg-white p-3 shadow-card">
             <div className="flex items-center justify-between gap-2">
@@ -37,6 +38,19 @@ export default function CarsOverview({ cars, today, userId, admin }: { cars: Car
             <CarStatusTiles car={car} today={today} />
 
             {mine && car.active && <CarKmForm carId={car.id} km={car.km} reminderDays={car.reminder_days} />}
+            {history.length > 0 && (
+              <details className="mt-3 rounded-xl border border-black/10 p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">Remontų ir priežiūros istorija <span className="font-normal text-muted">({history.length})</span></summary>
+                <ul className="mt-2 divide-y divide-black/10">
+                  {history.map((r) => (
+                    <li key={r.id} className="py-1.5">
+                      <p className="font-semibold">{r.title} <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">{categoryLabel(r.category)}</span></p>
+                      <p className="text-xs text-muted">{r.date}{r.km !== null ? ` · ${r.km.toLocaleString("lt-LT")} km` : ""}{r.vendor ? ` · ${r.vendor}` : ""}</p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {mine && !car.active && <p className="mt-2 text-sm text-muted">Automobilis laikinai neaktyvus: kilometražo priminimai sustabdyti.</p>}
           </article>
         );
