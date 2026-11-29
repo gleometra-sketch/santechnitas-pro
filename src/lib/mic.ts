@@ -4,8 +4,11 @@
 export function micErrorText(code?: string): string {
   switch (code) {
     case "not-allowed":
-    case "service-not-allowed":
       return "Mikrofonas neleidžiamas. Telefono ar naršyklės nustatymuose leiskite mikrofoną šiai programai ir bandykite dar kartą.";
+    case "service-not-allowed":
+      return "Šiame telefone naršyklės balso atpažinimas lietuvių kalbai nepasiekiamas. Rašykite tekstu arba bandykite dar kartą.";
+    case "transcribe-failed":
+      return "Nepavyko atpažinti įrašo. Patikrinkite ryšį ir bandykite dar kartą arba rašykite tekstu.";
     case "no-speech":
       return "Nieko neišgirdau. Bandykite dar kartą ir kalbėkite arčiau mikrofono.";
     case "audio-capture":
