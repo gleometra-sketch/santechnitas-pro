@@ -3,6 +3,7 @@ import type { SessionContext } from "@/lib/auth/context";
 import { addDays, formatTime, monthKey, monthRange, shiftMonth, todayKey, weekStart } from "@/lib/dates";
 import { signPaths } from "@/lib/files/server";
 import { STALE_ENTRY_MS } from "./types";
+import { openRequests } from "./openOnly";
 import type { MaterialRequestView, NoteView, TaskView, WorkState } from "./types";
 
 const TASK_SELECT =
@@ -90,6 +91,7 @@ export async function getMyNotes(ctx: SessionContext): Promise<NoteView[]> {
     .from("notes")
     .select("id, body, is_done")
     .eq("author_id", ctx.userId)
+    .eq("is_done", false) // atliktos pastabos darbuotojui neberodomos (istorija lieka biure)
     .order("created_at", { ascending: false })
     .limit(15);
   return (data ?? []).map((n: any) => ({ id: n.id, body: n.body ?? "", isDone: n.is_done }));
@@ -102,8 +104,8 @@ export async function getMyMaterialRequests(ctx: SessionContext): Promise<Materi
     .select("id, created_at, comment, project:projects(name), items:material_request_items(id, material_name, quantity, unit, status)")
     .eq("employee_id", ctx.userId)
     .order("created_at", { ascending: false })
-    .limit(10);
-  return (data ?? []).map((r: any) => {
+    .limit(60); // paimame daugiau, nes nupirktos eilutės vėliau išmetamos (openRequests)
+  return openRequests((data ?? []).map((r: any) => {
     const p = Array.isArray(r.project) ? r.project[0] : r.project;
     return {
       id: r.id,
@@ -118,7 +120,7 @@ export async function getMyMaterialRequests(ctx: SessionContext): Promise<Materi
         purchased: i.status === "purchased",
       })),
     };
-  });
+  }));
 }
 
 /** Objektai, kuriuose darbuotojas turi darbų (RLS kitų neleidžia matyti). */
