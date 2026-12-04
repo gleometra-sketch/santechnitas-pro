@@ -2,6 +2,7 @@ import Link from "next/link";
 import CarKmForm from "@/components/CarKmForm";
 import CarStatusTiles from "@/components/CarStatusTiles";
 import { categoryLabel, sortRepairs, type CarRow, type RepairRow } from "@/lib/cars/logic";
+import CarHealthBadge from "@/components/CarHealthBadge";
 
 /**
  * Automobilių skiltis visiems: vairuotojas mato savo automobilį ir įveda kilometražą,
@@ -30,9 +31,7 @@ export default function CarsOverview({ cars, today, userId, admin, repairs = [] 
                 {car.name} <span className="font-bold text-muted">{car.plate}</span>
                 {mine && <span className="ml-1.5 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent-dark">Mano</span>}
               </h2>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${car.active ? "bg-go-soft text-go-dark" : "bg-surface text-muted"}`}>
-                {car.active ? "Aktyvus" : "Neaktyvus"}
-              </span>
+              <CarHealthBadge car={car} today={today} />
             </div>
 
             <CarStatusTiles car={car} today={today} />

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteCarRepair, saveCarRepair } from "@/lib/cars/actions";
 import { REPAIR_CATEGORIES, categoryLabel, fmtEur, sortRepairs, summarizeRepairs, type CarRow, type RepairRow } from "@/lib/cars/logic";
 import { Field, inputCls, primaryBtn } from "./ui";
+import { dayLabelLt } from "@/lib/dates";
 
 type Note = { ok: boolean; text: string } | null;
 type Form = { id?: string; category: string; date: string; km: string; title: string; vendor: string; cost: string; notes: string };
@@ -68,7 +69,7 @@ export default function CarRepairs({ car, repairs, today, onMsg }: { car: CarRow
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{r.title} <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">{categoryLabel(r.category)}</span></p>
-                  <p className="text-xs text-muted">{r.date}{r.km !== null ? ` · ${r.km.toLocaleString("lt-LT")} km` : ""}{r.vendor ? ` · ${r.vendor}` : ""}</p>
+                  <p className="text-xs text-muted">{dayLabelLt(r.date, today)}{r.km !== null ? ` · ${r.km.toLocaleString("lt-LT")} km` : ""}{r.vendor ? ` · ${r.vendor}` : ""}</p>
                   {r.notes && <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted">{r.notes}</p>}
                 </div>
                 <p className="shrink-0 font-extrabold tabular-nums">{fmtEur(r.cost)}</p>

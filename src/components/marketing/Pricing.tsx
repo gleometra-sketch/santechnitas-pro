@@ -37,6 +37,9 @@ export default function Pricing() {
           ))}
         </div>
         <p className="mt-6 text-sm text-muted">
+          Turite nuolaidos kodą? Įveskite jį prieš apmokėdami (Valdymas → Abonementas) arba atidarykite nuorodą su kodu.
+        </p>
+        <p className="mt-2 text-sm text-muted">
           Prenumeratą galite atšaukti bet kada (galioja iki apmokėto laikotarpio pabaigos), o planą keisti kada norite. Grąžinimas per {REFUND_DAYS} dienų, žr. <Link href="/grazinimai" className="font-semibold underline">atšaukimas ir grąžinimai</Link>. Apmokėjimus apdoroja Paddle (Merchant of Record). Telegram žinutės skaičiuojamos kiekvienam gavėjui; programos pranešimai neribojami visuose planuose.
         </p>
       </div>

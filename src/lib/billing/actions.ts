@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActionContext, isAdmin } from "@/lib/auth/context";
 import { MIN_SEATS, PLAN_ORDER, isPlanId, planById } from "@/lib/plans";
 import { MAX_SEATS, priceIdFor, type Interval } from "./config";
+import { discountDuration, discountEstimate, discountLabel, discountProblem, normalizeCode, parseDiscount, type PaddleDiscount } from "./discount";
 import { paddleApiBase } from "./paddle";
 
 type Fail = { ok: false; error: string };
@@ -23,21 +24,22 @@ function paddleErrorText(status: number, code: string, detail: string): string {
   const tail = [code, detail].filter(Boolean).join(": ");
   let hint = "Nepavyko susisiekti su apmokėjimo sistema. Bandykite dar kartą.";
   if (status === 401 || code.startsWith("authentication")) hint = "Paddle atmetė API raktą. Patikrinkite PADDLE_API_KEY (ar jis iš tos pačios aplinkos kaip PADDLE_ENV, ar neatšauktas).";
-  else if (status === 403 || code === "forbidden") hint = "API raktas neturi teisių. Paddle → Developer tools → Authentication: raktui suteikite transakcijų (write), prenumeratų ir klientų portalo teises.";
+  else if (status === 403 || code === "forbidden") hint = "API raktas neturi teisių. Paddle → Developer tools → Authentication: raktui suteikite transakcijų (write), prenumeratų, klientų portalo ir nuolaidų (discount.read) teises.";
   else if (status === 404 || code === "entity_not_found") hint = "Paddle nerado objekto. Patikrinkite kainos ID (turi būti pri_..., ne pro_...) ir ar jis iš sandbox, kai PADDLE_ENV=sandbox.";
   else if (code.includes("default_checkout_url")) hint = "Paddle → Checkout → Checkout settings: nustatykite Default payment link (pvz. https://jūsų-adresas/valdymas/abonementas).";
+  else if (code.includes("discount")) hint = "Paddle nepriėmė nuolaidos kodo (netinka planui, pasibaigęs ar pasiektas limitas). Pabandykite be kodo ar kitą kodą.";
   else if (status >= 400 && status < 500) hint = "Paddle atmetė užklausą. Patikrinkite kainos nustatymus (kiekis: mažiausiai 3, daugiausiai 500).";
   return tail ? `${hint} (Paddle: ${tail})` : hint;
 }
 
-async function paddleFetch(method: "POST" | "PATCH", path: string, body: unknown): Promise<{ ok: true; data: any } | Fail> {
+async function paddleFetch(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<{ ok: true; data: any } | Fail> {
   const key = process.env.PADDLE_API_KEY;
   if (!key) return fail("Apmokėjimas dar nesukonfigūruotas (trūksta PADDLE_API_KEY).");
   try {
     const res = await fetch(`${paddleApiBase()}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Paddle-Version": "1" },
-      body: JSON.stringify(body),
+      headers: { Authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }), "Paddle-Version": "1" },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json: any = await res.json().catch(() => null);
     if (!res.ok || !json?.data) {
@@ -67,11 +69,48 @@ async function seatsInUse(db: Awaited<ReturnType<typeof createClient>>, companyI
 }
 const seatsTooFew = (used: number) => fail(`Šiuo metu užimta ${used} vietų (aktyvūs nariai ir laukiantys pakvietimai). Pasirinkite bent ${used} arba pirmiausia pašalinkite narius skiltyje Darbuotojai.`);
 
+/** Randa nuolaidą pagal kodą Paddle ir patikrina, ar ji tinka pasirinktai kainai. */
+async function resolveDiscount(rawCode: string, priceId: string): Promise<{ ok: true; discount: PaddleDiscount } | Fail> {
+  const code = normalizeCode(rawCode);
+  if (!code) return fail("Kodą sudaro tik raidės ir skaičiai (iki 32 simbolių).");
+  const r = await paddleFetch("GET", `/discounts?code=${encodeURIComponent(code)}`);
+  if (!r.ok) return r;
+  const list: unknown[] = Array.isArray(r.data) ? r.data : [];
+  const found = list.map(parseDiscount).find((d): d is PaddleDiscount => !!d && d.code.toUpperCase() === code);
+  if (!found) return fail("Tokio nuolaidos kodo nėra arba jis nebegalioja.");
+  const problem = discountProblem(found, priceId);
+  if (problem) return fail(problem);
+  return { ok: true, discount: found };
+}
+
+/**
+ * Patikrina nuolaidos kodą prieš apmokėjimą ir grąžina orientacinę kainą su nuolaida (be PVM).
+ * Galutinę sumą apskaičiuoja Paddle apmokėjimo lange.
+ */
+export async function checkDiscountCode(
+  code: string,
+  plan: string,
+  interval: string,
+  seats: number,
+): Promise<{ ok: true; code: string; label: string; duration: string; totalBefore: number; totalAfter: number } | Fail> {
+  const c = checkChoice(plan, interval, seats);
+  if ("ok" in c) return c;
+  const g = await adminGuard();
+  if ("ok" in g) return g;
+  const priceId = priceIdFor(c.plan, c.interval);
+  if (!priceId) return fail("Šio plano apmokėjimas dar nesukonfigūruotas (trūksta kainos ID).");
+  const r = await resolveDiscount(code, priceId);
+  if (!r.ok) return r;
+  const p = planById(c.plan)!;
+  const before = (c.interval === "month" ? p.priceMonth : p.priceYear) * c.seats;
+  return { ok: true, code: r.discount.code.toUpperCase(), label: discountLabel(r.discount), duration: discountDuration(r.discount), totalBefore: before, totalAfter: discountEstimate(r.discount, before, c.seats) };
+}
+
 /**
  * Sukuria Paddle transakciją SERVERYJE (įmonės ID įrašomas čia, o ne naršyklėje, kad jo nebūtų galima pakeisti),
  * o naršyklė ją atidaro kaip apmokėjimo langą. Kiekis = darbuotojų (apmokamų vietų) skaičius.
  */
-export async function startCheckout(plan: string, interval: string, seats: number): Promise<{ ok: true; transactionId: string } | Fail> {
+export async function startCheckout(plan: string, interval: string, seats: number, discountCode?: string): Promise<{ ok: true; transactionId: string } | Fail> {
   const c = checkChoice(plan, interval, seats);
   if ("ok" in c) return c;
   const g = await adminGuard();
@@ -88,9 +127,18 @@ export async function startCheckout(plan: string, interval: string, seats: numbe
     return fail("Prenumerata jau aktyvi. Planą keiskite mygtuku „Pakeisti planą“.");
   }
 
+  // Nuolaidos kodas (nebūtinas): iš naujo tikriname serveryje ir perduodame Paddle pagal ID.
+  let discountId: string | null = null;
+  if (discountCode && discountCode.trim()) {
+    const d = await resolveDiscount(discountCode, priceId);
+    if (!d.ok) return d;
+    discountId = d.discount.id;
+  }
+
   const r = await paddleFetch("POST", "/transactions", {
     items: [{ price_id: priceId, quantity: c.seats }],
     custom_data: { company_id: g.companyId },
+    ...(discountId ? { discount_id: discountId } : {}),
     ...(sub?.provider_customer_id ? { customer_id: sub.provider_customer_id } : {}),
   });
   if (!r.ok) return r;

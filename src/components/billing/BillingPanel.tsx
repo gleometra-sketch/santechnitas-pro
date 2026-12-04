@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { CreditCard, ExternalLink } from "lucide-react";
 import QtyStepper from "@/components/QtyStepper";
 import { MAX_SEATS, type Interval } from "@/lib/billing/config";
-import { changePlan, openBillingPortal, startCheckout } from "@/lib/billing/actions";
+import { changePlan, checkDiscountCode, openBillingPortal, startCheckout } from "@/lib/billing/actions";
+import { clearPromo, readPromo } from "@/lib/billing/promoStorage";
 import { MIN_SEATS, PLANS, planById, type PlanId } from "@/lib/plans";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -56,6 +57,12 @@ export default function BillingPanel({ token, env, current, defaultSeats = MIN_S
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  // Nuolaidos kodas (tik naujai prenumeratai)
+  const [code, setCode] = useState("");
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const [discount, setDiscount] = useState<{ code: string; label: string; duration: string; totalAfter: number } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -66,12 +73,50 @@ export default function BillingPanel({ token, env, current, defaultSeats = MIN_S
   const total = seatsOk ? seats * unit : 0;
   const unchanged = live && current!.plan === plan && current!.seats === seats;
 
+  const applyCode = async (raw: string, silent = false) => {
+    const value = raw.trim();
+    if (!value) return setDiscount(null);
+    if (!seatsOk) return silent ? undefined : setCodeError(`Darbuotojų skaičius turi būti nuo ${floor} iki ${MAX_SEATS}.`);
+    setCodeBusy(true);
+    if (!silent) setCodeError("");
+    const r = await checkDiscountCode(value, plan, interval, seats);
+    setCodeBusy(false);
+    if (r.ok) {
+      setDiscount({ code: r.code, label: r.label, duration: r.duration, totalAfter: r.totalAfter });
+      setCode(r.code);
+      setCodeError("");
+    } else {
+      setDiscount(null);
+      setCodeError(r.error);
+    }
+  };
+
+  // Kodas iš nuorodos (?kodas=...) ar anksčiau išsaugotas: užpildome ir patikriname.
+  useEffect(() => {
+    if (live) return;
+    const saved = readPromo();
+    if (saved) {
+      setCode(saved);
+      setCodeOpen(true);
+      void applyCode(saved, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Pakeitus planą, laikotarpį ar vietas perskaičiuojame kainą su nuolaida.
+  useEffect(() => {
+    if (!discount) return;
+    const id = setTimeout(() => void applyCode(discount.code, true), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, interval, seatsText]);
+
   const refreshSoon = () => [2500, 6000, 12000].forEach((ms) => timers.current.push(setTimeout(() => router.refresh(), ms)));
 
   handler = (e: any) => {
     if (e?.name === "checkout.completed") {
       setInfo("Ačiū! Apmokėjimas gautas, prieiga aktyvuojama (tai gali užtrukti kelias sekundes).");
       setError("");
+      clearPromo();
       refreshSoon();
     }
   };
@@ -86,7 +131,7 @@ export default function BillingPanel({ token, env, current, defaultSeats = MIN_S
     if (!token) return setError("Apmokėjimas dar nesukonfigūruotas (trūksta PADDLE_CLIENT_TOKEN).");
     if (!seatsOk) return setError(`Darbuotojų skaičius turi būti nuo ${floor} iki ${MAX_SEATS}.`);
     setBusy(true);
-    const r = await startCheckout(plan, interval, seats);
+    const r = await startCheckout(plan, interval, seats, discount ? discount.code : code.trim() || undefined);
     if (!r.ok) { setBusy(false); return setError(r.error); }
     try {
       const paddle = await loadPaddle(token, env);
@@ -149,8 +194,48 @@ export default function BillingPanel({ token, env, current, defaultSeats = MIN_S
         <QtyStepper label="Darbuotojų skaičius" value={seatsText} onChange={setSeatsText} onStep={(t) => setSeatsText(String(clamp(Number(t) || floor)))} />
       </div>
       <p className="mt-3 text-lg font-extrabold">
-        Iš viso: {seatsOk ? `${total} €` : "–"} <span className="text-sm font-normal text-muted">{interval === "month" ? "per mėnesį" : "per metus"} be PVM; galutinę sumą su PVM parodys apmokėjimo langas</span>
+        Iš viso:{" "}
+        {discount && seatsOk ? (
+          <>
+            <s className="text-base font-normal text-muted">{total} €</s> {discount.totalAfter} €
+          </>
+        ) : seatsOk ? (
+          `${total} €`
+        ) : (
+          "–"
+        )}{" "}
+        <span className="text-sm font-normal text-muted">{interval === "month" ? "per mėnesį" : "per metus"} be PVM; galutinę sumą su PVM parodys apmokėjimo langas</span>
       </p>
+      {!live && (
+        <div className="mt-3">
+          {!codeOpen && !discount ? (
+            <button type="button" onClick={() => setCodeOpen(true)} className="min-h-11 text-sm font-semibold text-accent-dark underline">Turite nuolaidos kodą?</button>
+          ) : (
+            <div className="rounded-2xl border border-black/10 p-3">
+              <label htmlFor="promo" className="text-sm font-medium text-muted">Nuolaidos kodas</label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="promo"
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value.toUpperCase()); setDiscount(null); setCodeError(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCode(code); } }}
+                  maxLength={32}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="pvz. LAUKAS20"
+                  className="min-h-12 min-w-0 flex-1 rounded-xl border border-black/15 px-3 text-base uppercase"
+                />
+                <button type="button" disabled={codeBusy || !code.trim()} onClick={() => void applyCode(code)} className="min-h-12 rounded-xl border border-black/15 px-4 font-semibold disabled:opacity-50">
+                  {codeBusy ? "..." : "Pritaikyti"}
+                </button>
+              </div>
+              {codeError && <p role="alert" className="mt-2 text-sm font-medium text-danger">{codeError}</p>}
+              {discount && <p role="status" className="mt-2 text-sm font-medium text-go-dark">Kodas {discount.code}: {discount.label} ({discount.duration}). Suma be PVM yra orientacinė, galutinę parodys apmokėjimo langas.</p>}
+            </div>
+          )}
+        </div>
+      )}
       {error && <p role="alert" className="mt-2 text-sm font-medium text-danger">{error}</p>}
       {info && <p role="status" className="mt-2 text-sm font-medium text-go-dark">{info}</p>}
 

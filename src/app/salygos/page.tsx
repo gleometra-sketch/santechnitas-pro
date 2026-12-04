@@ -50,6 +50,9 @@ export default function TermsPage() {
         Mokėjimo, mokesčių ir grąžinimų sąlygos taip pat nustatytos <a href="https://www.paddle.com/legal/checkout-buyer-terms" className="font-semibold text-accent-dark underline" rel="noopener noreferrer">Paddle pirkėjo sąlygose</a>.
       </p>
       <p>
+        <strong>Nuolaidos kodai.</strong> Nuolaidos kodą galima įvesti prieš apmokėjimą. Kodas taikomas tik nurodytam planui ir laikotarpiui, tiek mokėjimų, kiek nurodyta jo pasiūlyme, ir negali būti keičiamas į pinigus. Pasibaigusio, panaudoto ar neatitinkančio sąlygų kodo Paddle gali netaikyti.
+      </p>
+      <p>
         <strong>Pardavėjas (Merchant of Record).</strong> Mūsų užsakymų procesą vykdo mūsų internetinis perpardavėjas Paddle.com. Paddle.com yra visų mūsų užsakymų pardavėjas (Merchant of Record), jis išrašo sąskaitas ir tvarko užsakymų užklausas bei grąžinimus. <em>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders.</em>
       </p>
 

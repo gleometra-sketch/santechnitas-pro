@@ -1,6 +1,11 @@
+import Link from "next/link";
 import { CreditCard, Sparkles } from "lucide-react";
+import BillingPanel from "@/components/billing/BillingPanel";
 import { isAdmin, type SessionContext } from "@/lib/auth/context";
+import { paddleClientConfig } from "@/lib/billing/paddle";
+import { MIN_SEATS } from "@/lib/plans";
 import { ltPlural } from "@/lib/plural";
+import { createClient } from "@/lib/supabase/server";
 
 const TRIAL_DAYS = 14;
 
@@ -26,7 +31,7 @@ export function TrialBanner({ ctx }: { ctx: SessionContext }) {
           <p className="font-semibold leading-tight">Nemokamas bandymas</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-white/70">
             <CreditCard className="h-4 w-4 shrink-0" aria-hidden />
-            Pilna prieiga be banko kortelės
+            Pro plano funkcijos be banko kortelės
           </p>
         </div>
         <div className="shrink-0 rounded-2xl bg-white/10 px-3 py-1.5 text-center leading-none ring-1 ring-white/15">
@@ -38,30 +43,45 @@ export function TrialBanner({ ctx }: { ctx: SessionContext }) {
         <div className="h-full rounded-full bg-gradient-to-r from-accent-light to-brand-red-light" style={{ width: `${pct}%` }} />
       </div>
       <span className="sr-only">Liko {days} {word}</span>
+      <Link href="/valdymas/abonementas" className="relative mt-3 flex min-h-11 items-center justify-center rounded-xl bg-white/10 text-sm font-semibold ring-1 ring-white/20">
+        Pasirinkti planą
+      </Link>
     </div>
   );
 }
 
-/** Rodoma vietoje turinio, kai įmonė neturi prieigos. Apmokėjimas internetu (Stripe) dar nepadarytas. */
-export function AccessExpired({ ctx }: { ctx: SessionContext }) {
-  const admin = isAdmin(ctx.role);
+/**
+ * Rodoma vietoje turinio, kai įmonė neturi prieigos (bandymas baigėsi arba prenumerata nebegalioja).
+ * Administratorius čia gali iškart pasirinkti planą ir apmokėti (Paddle), nes šiuo atveju Abonemento puslapis nepasiekiamas.
+ */
+export async function AccessExpired({ ctx }: { ctx: SessionContext }) {
+  if (!ctx.company) return null;
+  if (!isAdmin(ctx.role)) {
+    return (
+      <section className="rounded-card bg-white p-6 shadow-card">
+        <h1 className="text-2xl font-extrabold">Įmonės prieiga sustabdyta</h1>
+        <p className="mt-2 text-muted">Susisiekite su savo įmonės administratoriumi. Jūsų duomenys išsaugoti.</p>
+      </section>
+    );
+  }
+
+  const supabase = await createClient();
+  const cid = ctx.company.id;
+  const [members, sub] = await Promise.all([
+    supabase.from("company_members").select("id", { count: "exact", head: true }).eq("company_id", cid).in("status", ["invited", "active"]),
+    supabase.from("subscriptions").select("status").eq("company_id", cid).maybeSingle(),
+  ]);
+  const used = Math.max(1, members.count ?? 1); // negalima pasirinkti mažiau vietų, nei dabar užimta
+  const hadSubscription = !!sub.data;
+  const { token, env } = paddleClientConfig();
+
   return (
     <section className="rounded-card bg-white p-6 shadow-card">
-      <h1 className="text-2xl font-extrabold">{admin ? "Nemokamas bandymas baigėsi" : "Įmonės prieiga sustabdyta"}</h1>
-      {admin ? (
-        <>
-          <p className="mt-2 text-muted">Jūsų duomenys išsaugoti. Pasirinkite planą ir darbuotojų skaičių, kad tęstumėte darbą.</p>
-          <ul className="mt-4 space-y-2">
-            <li className="rounded-2xl border border-black/10 p-4"><strong>Mėnesinis:</strong> 3 € už darbuotoją per mėnesį</li>
-            <li className="rounded-2xl border border-black/10 p-4"><strong>Metinis:</strong> 29 € už darbuotoją per metus</li>
-          </ul>
-          <p className="mt-4 rounded-2xl bg-accent-soft p-4 font-medium">
-            Apmokėjimas internetu dar ruošiamas. Kad tęstumėte darbą, susisiekite su DarboRitmas komanda, ir prieigą atkursime.
-          </p>
-        </>
-      ) : (
-        <p className="mt-2 text-muted">Susisiekite su savo įmonės administratoriumi. Jūsų duomenys išsaugoti.</p>
-      )}
+      <h1 className="text-2xl font-extrabold">{hadSubscription ? "Prenumerata nebegalioja" : "Nemokamas bandymas baigėsi"}</h1>
+      <p className="mt-2 mb-4 text-muted">
+        Jūsų duomenys išsaugoti. Pasirinkite planą ir darbuotojų skaičių, kad tęstumėte darbą. Jei turite nuolaidos kodą, įveskite jį žemiau.
+      </p>
+      <BillingPanel token={token} env={env} current={null} defaultSeats={Math.max(used, MIN_SEATS)} minSeats={used} />
     </section>
   );
 }

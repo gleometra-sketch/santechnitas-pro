@@ -1,0 +1,612 @@
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/docs/NUOLAIDOS.md postdiscount/santechnitas-pro-main/docs/NUOLAIDOS.md
+--- prediscount/santechnitas-pro-main/docs/NUOLAIDOS.md	1970-01-01 00:00:00.000000000 +0000
++++ postdiscount/santechnitas-pro-main/docs/NUOLAIDOS.md	2026-12-03 08:51:53.272708265 +0000
+@@ -0,0 +1,39 @@
++# Nuolaidų kodai
++
++Klientas prieš apmokėdamas abonementą gali įvesti nuolaidos kodą (pvz. rastą socialiniame tinkle). Kodus kuriate **Paddle**, programa juos patikrina ir perduoda į apmokėjimą.
++
++## Kaip tai veikia
++
++1. **Valdymas → Abonementas** (ir ekrane „Bandymas baigėsi“) po darbuotojų skaičiaus yra „Turite nuolaidos kodą?“. Kodas įvedamas, paspaudžiama **Pritaikyti**.
++2. Serveris randa kodą Paddle (`GET /discounts?code=...`) ir patikrina: ar galioja, ar nepasibaigė, ar neviršytas panaudojimo limitas, ar tinka pasirinktam planui ir laikotarpiui, ar įjungtas apmokėjimui (`enabled_for_checkout`).
++3. Parodoma nuolaida (pvz. „−20 %, taikoma pirmam apmokėjimui“) ir **orientacinė** suma be PVM. Pakeitus planą, laikotarpį ar vietas, suma perskaičiuojama.
++4. Paspaudus **Apmokėti**, serveris iš naujo patikrina kodą ir sukuria Paddle transakciją su `discount_id`. Galutinę sumą (su PVM) parodo Paddle apmokėjimo langas. Be kodo galima mokėti kaip įprasta.
++5. Kodą galima nurodyti ir **nuoroda**: `https://jūsų-adresas/?kodas=LAUKAS20` (taip pat `code=`, `promo=`, `nuolaida=`). Kodas išsaugomas naršyklėje 30 dienų, o apmokėjimo metu jau įvestas ir patikrintas (nuoroda gali vesti į bet kurį puslapį, pvz. kainų ar registracijos).
++
++Nuolaida taikoma **tik naujai prenumeratai**. Keičiant esamos prenumeratos planą kodo įvesti negalima.
++
++## Kaip sukurti kodą Paddle
++
++Paddle → **Catalog → Discounts → New discount**:
++- **Type ir amount:** procentai (pvz. 20 %), fiksuota suma (pvz. 5 €) arba suma už vietą (darbuotoją).
++- **Discount code:** raidės ir skaičiai, iki 32 simbolių, pvz. `LAUKAS20` (didžiosios raidės nesvarbios).
++- **Enabled for checkout:** turi būti **įjungta**, kitaip kodas neveiks.
++- **Applies to:** visoms kainoms arba tik pasirinktoms (pvz. tik Pro metinei).
++- **Recurring:** tik pirmam apmokėjimui, pirmiems N apmokėjimų arba visiems.
++- **Expiry date** ir **Usage limit:** galiojimo pabaiga ir kiek kartų galima panaudoti.
++- Jei kodą norite naudoti tik vienai socialinei kampanijai, sukurkite atskirą kodą kiekvienai.
++
++Paddle API raktui turi būti suteikta **nuolaidų skaitymo teisė (discount.read)**, kitaip patikra grąžins „API raktas neturi teisių“ (Paddle → Developer tools → Authentication → raktas → Permissions).
++
++## Testavimas (sandbox)
++
++1. Sukurkite bandomąjį kodą sandbox aplinkoje (įjungta „enabled for checkout“).
++2. Atidarykite `/valdymas/abonementas?kodas=TESTAS10` bandomoje įmonėje su pasibaigusiu bandymu: kodas turi būti jau įvestas ir pritaikytas.
++3. Paspauskite Apmokėti ir patikrinkite, kad Paddle lange sumažinta kaina.
++4. Išbandykite kodą pasibaigusiu galiojimu, pasiektu limitu ir kitam planui (turi parodyti aiškią klaidą).
++
++## Žinomi apribojimai
++
++- Suma su nuolaida programoje yra **orientacinė** (be PVM); galutinę skaičiuoja Paddle.
++- Panaudoto kodo skaičiavimą ir limitus tvarko Paddle, programa jų neprasuka.
++- Nuolaida nesaugoma `payments` lentelėje; ją matote Paddle skydelyje.
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/docs/PADDLE.md postdiscount/santechnitas-pro-main/docs/PADDLE.md
+--- prediscount/santechnitas-pro-main/docs/PADDLE.md	2026-12-02 09:21:32.565570874 +0000
++++ postdiscount/santechnitas-pro-main/docs/PADDLE.md	2026-12-03 08:51:53.271906656 +0000
+@@ -15,7 +15,7 @@
+ 1. Sukurkite Paddle **sandbox** paskyrą.
+ 2. Supabase SQL Editor paleiskite `0021_paddle.sql`, `0022_plans.sql` ir `0023_seats.sql` (šia tvarka, po 0020).
+ 3. Paddle → **Catalog → Products**: trys produktai (Bazinis, Pro, Verslui), kiekvienas su dviem kainomis: **1 mėn.** ir **1 m.** (3 / 30, 5 / 50, 8 / 80 €, **kaina už vieną darbuotoją**). Kiekvienai kainai leiskite **kiekį: mažiausiai 3, daugiausiai 500**.
+-4. Paddle → **Developer tools → Authentication**: sukurkite **API raktą** (leidimai: transakcijos, prenumeratos, klientų portalo sesijos, klientai) ir **client-side token** (`test_...`).
++4. Paddle → **Developer tools → Authentication**: sukurkite **API raktą** (leidimai: transakcijos, prenumeratos, klientų portalo sesijos, klientai ir **nuolaidos (discount.read)**, kad veiktų nuolaidų kodai) ir **client-side token** (`test_...`).
+ 5. Paddle → **Developer tools → Notifications → New destination**: URL `https://JŪSŲ-ADRESAS/api/paddle/webhook`, įvykiai: `subscription.created`, `subscription.activated`, `subscription.updated`, `subscription.trialing`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`, `subscription.canceled`, `transaction.completed`, `transaction.payment_failed`. Nukopijuokite **Secret key**.
+ 6. Paddle → **Checkout → Checkout settings**: **Default payment link** nustatykite į `https://JŪSŲ-ADRESAS/valdymas/abonementas`.
+ 7. Cloudflare Worker kintamieji (Settings → Variables and Secrets arba `wrangler secret put`). **Slapti**: `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`. **Paprasti**: `PADDLE_ENV=sandbox`, `PADDLE_CLIENT_TOKEN` ir šeši kainų ID: `PADDLE_PRICE_BAZINIS_MONTHLY`, `PADDLE_PRICE_BAZINIS_YEARLY`, `PADDLE_PRICE_PRO_MONTHLY`, `PADDLE_PRICE_PRO_YEARLY`, `PADDLE_PRICE_VERSLUI_MONTHLY`, `PADDLE_PRICE_VERSLUI_YEARLY` (`pri_...`). Perdiekite programą.
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/app/layout.tsx postdiscount/santechnitas-pro-main/src/app/layout.tsx
+--- prediscount/santechnitas-pro-main/src/app/layout.tsx	2026-12-02 09:21:32.567696490 +0000
++++ postdiscount/santechnitas-pro-main/src/app/layout.tsx	2026-12-03 08:51:53.278439940 +0000
+@@ -1,6 +1,7 @@
+ import type { Metadata, Viewport } from "next";
+ import { Inter, Space_Grotesk } from "next/font/google";
+ import "./globals.css";
++import PromoCapture from "@/components/PromoCapture";
+ import RegisterSW from "@/components/RegisterSW";
+ 
+ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+@@ -33,6 +34,7 @@
+       <body className="min-h-dvh">
+         {children}
+         <RegisterSW />
++        <PromoCapture />
+       </body>
+     </html>
+   );
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/app/salygos/page.tsx postdiscount/santechnitas-pro-main/src/app/salygos/page.tsx
+--- prediscount/santechnitas-pro-main/src/app/salygos/page.tsx	2026-12-02 09:21:32.568073582 +0000
++++ postdiscount/santechnitas-pro-main/src/app/salygos/page.tsx	2026-12-03 08:51:53.278675991 +0000
+@@ -50,6 +50,9 @@
+         Mokėjimo, mokesčių ir grąžinimų sąlygos taip pat nustatytos <a href="https://www.paddle.com/legal/checkout-buyer-terms" className="font-semibold text-accent-dark underline" rel="noopener noreferrer">Paddle pirkėjo sąlygose</a>.
+       </p>
+       <p>
++        <strong>Nuolaidos kodai.</strong> Nuolaidos kodą galima įvesti prieš apmokėjimą. Kodas taikomas tik nurodytam planui ir laikotarpiui, tiek mokėjimų, kiek nurodyta jo pasiūlyme, ir negali būti keičiamas į pinigus. Pasibaigusio, panaudoto ar neatitinkančio sąlygų kodo Paddle gali netaikyti.
++      </p>
++      <p>
+         <strong>Pardavėjas (Merchant of Record).</strong> Mūsų užsakymų procesą vykdo mūsų internetinis perpardavėjas Paddle.com. Paddle.com yra visų mūsų užsakymų pardavėjas (Merchant of Record), jis išrašo sąskaitas ir tvarko užsakymų užklausas bei grąžinimus. <em>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders.</em>
+       </p>
+ 
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/components/PromoCapture.tsx postdiscount/santechnitas-pro-main/src/components/PromoCapture.tsx
+--- prediscount/santechnitas-pro-main/src/components/PromoCapture.tsx	1970-01-01 00:00:00.000000000 +0000
++++ postdiscount/santechnitas-pro-main/src/components/PromoCapture.tsx	2026-12-03 08:51:53.282288166 +0000
+@@ -0,0 +1,28 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { promoFromSearch, savePromo } from "@/lib/billing/promoStorage";
++
++/**
++ * Jei nuoroda turi nuolaidos kodą (pvz. ?kodas=LAUKAS20 iš socialinio tinklo), jį išsaugo naršyklėje,
++ * kad apmokėjimo metu kodas būtų jau įvestas. Trumpai parodo patvirtinimą.
++ */
++export default function PromoCapture() {
++  const [code, setCode] = useState<string | null>(null);
++
++  useEffect(() => {
++    const c = promoFromSearch(window.location.search);
++    if (!c) return;
++    savePromo(c);
++    setCode(c);
++    const id = setTimeout(() => setCode(null), 8000);
++    return () => clearTimeout(id);
++  }, []);
++
++  if (!code) return null;
++  return (
++    <div role="status" className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl bg-navy p-3 text-center text-sm font-semibold text-white shadow-card">
++      Nuolaidos kodas <span className="tabular-nums">{code}</span> išsaugotas. Pritaikysime jį renkantis planą.
++    </div>
++  );
++}
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/components/billing/BillingPanel.tsx postdiscount/santechnitas-pro-main/src/components/billing/BillingPanel.tsx
+--- prediscount/santechnitas-pro-main/src/components/billing/BillingPanel.tsx	2026-12-02 09:21:32.568473508 +0000
++++ postdiscount/santechnitas-pro-main/src/components/billing/BillingPanel.tsx	2026-12-03 08:51:53.280478295 +0000
+@@ -5,7 +5,8 @@
+ import { CreditCard, ExternalLink } from "lucide-react";
+ import QtyStepper from "@/components/QtyStepper";
+ import { MAX_SEATS, type Interval } from "@/lib/billing/config";
+-import { changePlan, openBillingPortal, startCheckout } from "@/lib/billing/actions";
++import { changePlan, checkDiscountCode, openBillingPortal, startCheckout } from "@/lib/billing/actions";
++import { clearPromo, readPromo } from "@/lib/billing/promoStorage";
+ import { MIN_SEATS, PLANS, planById, type PlanId } from "@/lib/plans";
+ 
+ /* eslint-disable @typescript-eslint/no-explicit-any */
+@@ -56,6 +57,12 @@
+   const [busy, setBusy] = useState(false);
+   const [error, setError] = useState("");
+   const [info, setInfo] = useState("");
++  // Nuolaidos kodas (tik naujai prenumeratai)
++  const [code, setCode] = useState("");
++  const [codeOpen, setCodeOpen] = useState(false);
++  const [codeBusy, setCodeBusy] = useState(false);
++  const [codeError, setCodeError] = useState("");
++  const [discount, setDiscount] = useState<{ code: string; label: string; duration: string; totalAfter: number } | null>(null);
+   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+ 
+@@ -66,12 +73,50 @@
+   const total = seatsOk ? seats * unit : 0;
+   const unchanged = live && current!.plan === plan && current!.seats === seats;
+ 
++  const applyCode = async (raw: string, silent = false) => {
++    const value = raw.trim();
++    if (!value) return setDiscount(null);
++    if (!seatsOk) return silent ? undefined : setCodeError(`Darbuotojų skaičius turi būti nuo ${floor} iki ${MAX_SEATS}.`);
++    setCodeBusy(true);
++    if (!silent) setCodeError("");
++    const r = await checkDiscountCode(value, plan, interval, seats);
++    setCodeBusy(false);
++    if (r.ok) {
++      setDiscount({ code: r.code, label: r.label, duration: r.duration, totalAfter: r.totalAfter });
++      setCode(r.code);
++      setCodeError("");
++    } else {
++      setDiscount(null);
++      setCodeError(r.error);
++    }
++  };
++
++  // Kodas iš nuorodos (?kodas=...) ar anksčiau išsaugotas: užpildome ir patikriname.
++  useEffect(() => {
++    if (live) return;
++    const saved = readPromo();
++    if (saved) {
++      setCode(saved);
++      setCodeOpen(true);
++      void applyCode(saved, true);
++    }
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, []);
++  // Pakeitus planą, laikotarpį ar vietas perskaičiuojame kainą su nuolaida.
++  useEffect(() => {
++    if (!discount) return;
++    const id = setTimeout(() => void applyCode(discount.code, true), 400);
++    return () => clearTimeout(id);
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [plan, interval, seatsText]);
++
+   const refreshSoon = () => [2500, 6000, 12000].forEach((ms) => timers.current.push(setTimeout(() => router.refresh(), ms)));
+ 
+   handler = (e: any) => {
+     if (e?.name === "checkout.completed") {
+       setInfo("Ačiū! Apmokėjimas gautas, prieiga aktyvuojama (tai gali užtrukti kelias sekundes).");
+       setError("");
++      clearPromo();
+       refreshSoon();
+     }
+   };
+@@ -86,7 +131,7 @@
+     if (!token) return setError("Apmokėjimas dar nesukonfigūruotas (trūksta PADDLE_CLIENT_TOKEN).");
+     if (!seatsOk) return setError(`Darbuotojų skaičius turi būti nuo ${floor} iki ${MAX_SEATS}.`);
+     setBusy(true);
+-    const r = await startCheckout(plan, interval, seats);
++    const r = await startCheckout(plan, interval, seats, discount ? discount.code : code.trim() || undefined);
+     if (!r.ok) { setBusy(false); return setError(r.error); }
+     try {
+       const paddle = await loadPaddle(token, env);
+@@ -149,8 +194,48 @@
+         <QtyStepper label="Darbuotojų skaičius" value={seatsText} onChange={setSeatsText} onStep={(t) => setSeatsText(String(clamp(Number(t) || floor)))} />
+       </div>
+       <p className="mt-3 text-lg font-extrabold">
+-        Iš viso: {seatsOk ? `${total} €` : "–"} <span className="text-sm font-normal text-muted">{interval === "month" ? "per mėnesį" : "per metus"} be PVM; galutinę sumą su PVM parodys apmokėjimo langas</span>
++        Iš viso:{" "}
++        {discount && seatsOk ? (
++          <>
++            <s className="text-base font-normal text-muted">{total} €</s> {discount.totalAfter} €
++          </>
++        ) : seatsOk ? (
++          `${total} €`
++        ) : (
++          "–"
++        )}{" "}
++        <span className="text-sm font-normal text-muted">{interval === "month" ? "per mėnesį" : "per metus"} be PVM; galutinę sumą su PVM parodys apmokėjimo langas</span>
+       </p>
++      {!live && (
++        <div className="mt-3">
++          {!codeOpen && !discount ? (
++            <button type="button" onClick={() => setCodeOpen(true)} className="min-h-11 text-sm font-semibold text-accent-dark underline">Turite nuolaidos kodą?</button>
++          ) : (
++            <div className="rounded-2xl border border-black/10 p-3">
++              <label htmlFor="promo" className="text-sm font-medium text-muted">Nuolaidos kodas</label>
++              <div className="mt-1 flex gap-2">
++                <input
++                  id="promo"
++                  value={code}
++                  onChange={(e) => { setCode(e.target.value.toUpperCase()); setDiscount(null); setCodeError(""); }}
++                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCode(code); } }}
++                  maxLength={32}
++                  autoCapitalize="characters"
++                  autoComplete="off"
++                  spellCheck={false}
++                  placeholder="pvz. LAUKAS20"
++                  className="min-h-12 min-w-0 flex-1 rounded-xl border border-black/15 px-3 text-base uppercase"
++                />
++                <button type="button" disabled={codeBusy || !code.trim()} onClick={() => void applyCode(code)} className="min-h-12 rounded-xl border border-black/15 px-4 font-semibold disabled:opacity-50">
++                  {codeBusy ? "..." : "Pritaikyti"}
++                </button>
++              </div>
++              {codeError && <p role="alert" className="mt-2 text-sm font-medium text-danger">{codeError}</p>}
++              {discount && <p role="status" className="mt-2 text-sm font-medium text-go-dark">Kodas {discount.code}: {discount.label} ({discount.duration}). Suma be PVM yra orientacinė, galutinę parodys apmokėjimo langas.</p>}
++            </div>
++          )}
++        </div>
++      )}
+       {error && <p role="alert" className="mt-2 text-sm font-medium text-danger">{error}</p>}
+       {info && <p role="status" className="mt-2 text-sm font-medium text-go-dark">{info}</p>}
+ 
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/components/marketing/Pricing.tsx postdiscount/santechnitas-pro-main/src/components/marketing/Pricing.tsx
+--- prediscount/santechnitas-pro-main/src/components/marketing/Pricing.tsx	2026-12-02 09:21:32.568738047 +0000
++++ postdiscount/santechnitas-pro-main/src/components/marketing/Pricing.tsx	2026-12-03 08:51:53.281720056 +0000
+@@ -37,6 +37,9 @@
+           ))}
+         </div>
+         <p className="mt-6 text-sm text-muted">
++          Turite nuolaidos kodą? Įveskite jį prieš apmokėdami (Valdymas → Abonementas) arba atidarykite nuorodą su kodu.
++        </p>
++        <p className="mt-2 text-sm text-muted">
+           Prenumeratą galite atšaukti bet kada (galioja iki apmokėto laikotarpio pabaigos), o planą keisti kada norite. Grąžinimas per {REFUND_DAYS} dienų, žr. <Link href="/grazinimai" className="font-semibold underline">atšaukimas ir grąžinimai</Link>. Apmokėjimus apdoroja Paddle (Merchant of Record). Telegram žinutės skaičiuojamos kiekvienam gavėjui; programos pranešimai neribojami visuose planuose.
+         </p>
+       </div>
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/lib/billing/actions.ts postdiscount/santechnitas-pro-main/src/lib/billing/actions.ts
+--- prediscount/santechnitas-pro-main/src/lib/billing/actions.ts	2026-12-02 09:21:32.569019556 +0000
++++ postdiscount/santechnitas-pro-main/src/lib/billing/actions.ts	2026-12-03 08:51:53.282731064 +0000
+@@ -4,6 +4,7 @@
+ import { getActionContext, isAdmin } from "@/lib/auth/context";
+ import { MIN_SEATS, PLAN_ORDER, isPlanId, planById } from "@/lib/plans";
+ import { MAX_SEATS, priceIdFor, type Interval } from "./config";
++import { discountDuration, discountEstimate, discountLabel, discountProblem, normalizeCode, parseDiscount, type PaddleDiscount } from "./discount";
+ import { paddleApiBase } from "./paddle";
+ 
+ type Fail = { ok: false; error: string };
+@@ -23,21 +24,22 @@
+   const tail = [code, detail].filter(Boolean).join(": ");
+   let hint = "Nepavyko susisiekti su apmokėjimo sistema. Bandykite dar kartą.";
+   if (status === 401 || code.startsWith("authentication")) hint = "Paddle atmetė API raktą. Patikrinkite PADDLE_API_KEY (ar jis iš tos pačios aplinkos kaip PADDLE_ENV, ar neatšauktas).";
+-  else if (status === 403 || code === "forbidden") hint = "API raktas neturi teisių. Paddle → Developer tools → Authentication: raktui suteikite transakcijų (write), prenumeratų ir klientų portalo teises.";
++  else if (status === 403 || code === "forbidden") hint = "API raktas neturi teisių. Paddle → Developer tools → Authentication: raktui suteikite transakcijų (write), prenumeratų, klientų portalo ir nuolaidų (discount.read) teises.";
+   else if (status === 404 || code === "entity_not_found") hint = "Paddle nerado objekto. Patikrinkite kainos ID (turi būti pri_..., ne pro_...) ir ar jis iš sandbox, kai PADDLE_ENV=sandbox.";
+   else if (code.includes("default_checkout_url")) hint = "Paddle → Checkout → Checkout settings: nustatykite Default payment link (pvz. https://jūsų-adresas/valdymas/abonementas).";
++  else if (code.includes("discount")) hint = "Paddle nepriėmė nuolaidos kodo (netinka planui, pasibaigęs ar pasiektas limitas). Pabandykite be kodo ar kitą kodą.";
+   else if (status >= 400 && status < 500) hint = "Paddle atmetė užklausą. Patikrinkite kainos nustatymus (kiekis: mažiausiai 3, daugiausiai 500).";
+   return tail ? `${hint} (Paddle: ${tail})` : hint;
+ }
+ 
+-async function paddleFetch(method: "POST" | "PATCH", path: string, body: unknown): Promise<{ ok: true; data: any } | Fail> {
++async function paddleFetch(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<{ ok: true; data: any } | Fail> {
+   const key = process.env.PADDLE_API_KEY;
+   if (!key) return fail("Apmokėjimas dar nesukonfigūruotas (trūksta PADDLE_API_KEY).");
+   try {
+     const res = await fetch(`${paddleApiBase()}${path}`, {
+       method,
+-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Paddle-Version": "1" },
+-      body: JSON.stringify(body),
++      headers: { Authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }), "Paddle-Version": "1" },
++      body: body === undefined ? undefined : JSON.stringify(body),
+     });
+     const json: any = await res.json().catch(() => null);
+     if (!res.ok || !json?.data) {
+@@ -67,11 +69,48 @@
+ }
+ const seatsTooFew = (used: number) => fail(`Šiuo metu užimta ${used} vietų (aktyvūs nariai ir laukiantys pakvietimai). Pasirinkite bent ${used} arba pirmiausia pašalinkite narius skiltyje Darbuotojai.`);
+ 
++/** Randa nuolaidą pagal kodą Paddle ir patikrina, ar ji tinka pasirinktai kainai. */
++async function resolveDiscount(rawCode: string, priceId: string): Promise<{ ok: true; discount: PaddleDiscount } | Fail> {
++  const code = normalizeCode(rawCode);
++  if (!code) return fail("Kodą sudaro tik raidės ir skaičiai (iki 32 simbolių).");
++  const r = await paddleFetch("GET", `/discounts?code=${encodeURIComponent(code)}`);
++  if (!r.ok) return r;
++  const list: unknown[] = Array.isArray(r.data) ? r.data : [];
++  const found = list.map(parseDiscount).find((d): d is PaddleDiscount => !!d && d.code.toUpperCase() === code);
++  if (!found) return fail("Tokio nuolaidos kodo nėra arba jis nebegalioja.");
++  const problem = discountProblem(found, priceId);
++  if (problem) return fail(problem);
++  return { ok: true, discount: found };
++}
++
++/**
++ * Patikrina nuolaidos kodą prieš apmokėjimą ir grąžina orientacinę kainą su nuolaida (be PVM).
++ * Galutinę sumą apskaičiuoja Paddle apmokėjimo lange.
++ */
++export async function checkDiscountCode(
++  code: string,
++  plan: string,
++  interval: string,
++  seats: number,
++): Promise<{ ok: true; code: string; label: string; duration: string; totalBefore: number; totalAfter: number } | Fail> {
++  const c = checkChoice(plan, interval, seats);
++  if ("ok" in c) return c;
++  const g = await adminGuard();
++  if ("ok" in g) return g;
++  const priceId = priceIdFor(c.plan, c.interval);
++  if (!priceId) return fail("Šio plano apmokėjimas dar nesukonfigūruotas (trūksta kainos ID).");
++  const r = await resolveDiscount(code, priceId);
++  if (!r.ok) return r;
++  const p = planById(c.plan)!;
++  const before = (c.interval === "month" ? p.priceMonth : p.priceYear) * c.seats;
++  return { ok: true, code: r.discount.code.toUpperCase(), label: discountLabel(r.discount), duration: discountDuration(r.discount), totalBefore: before, totalAfter: discountEstimate(r.discount, before, c.seats) };
++}
++
+ /**
+  * Sukuria Paddle transakciją SERVERYJE (įmonės ID įrašomas čia, o ne naršyklėje, kad jo nebūtų galima pakeisti),
+  * o naršyklė ją atidaro kaip apmokėjimo langą. Kiekis = darbuotojų (apmokamų vietų) skaičius.
+  */
+-export async function startCheckout(plan: string, interval: string, seats: number): Promise<{ ok: true; transactionId: string } | Fail> {
++export async function startCheckout(plan: string, interval: string, seats: number, discountCode?: string): Promise<{ ok: true; transactionId: string } | Fail> {
+   const c = checkChoice(plan, interval, seats);
+   if ("ok" in c) return c;
+   const g = await adminGuard();
+@@ -88,9 +127,18 @@
+     return fail("Prenumerata jau aktyvi. Planą keiskite mygtuku „Pakeisti planą“.");
+   }
+ 
++  // Nuolaidos kodas (nebūtinas): iš naujo tikriname serveryje ir perduodame Paddle pagal ID.
++  let discountId: string | null = null;
++  if (discountCode && discountCode.trim()) {
++    const d = await resolveDiscount(discountCode, priceId);
++    if (!d.ok) return d;
++    discountId = d.discount.id;
++  }
++
+   const r = await paddleFetch("POST", "/transactions", {
+     items: [{ price_id: priceId, quantity: c.seats }],
+     custom_data: { company_id: g.companyId },
++    ...(discountId ? { discount_id: discountId } : {}),
+     ...(sub?.provider_customer_id ? { customer_id: sub.provider_customer_id } : {}),
+   });
+   if (!r.ok) return r;
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/lib/billing/discount.ts postdiscount/santechnitas-pro-main/src/lib/billing/discount.ts
+--- prediscount/santechnitas-pro-main/src/lib/billing/discount.ts	1970-01-01 00:00:00.000000000 +0000
++++ postdiscount/santechnitas-pro-main/src/lib/billing/discount.ts	2026-12-03 08:51:53.282601344 +0000
+@@ -0,0 +1,101 @@
++/**
++ * Paddle nuolaidų kodai (gryna logika be priklausomybių). Kodus kuriate Paddle (Catalog → Discounts), čia jie tik tikrinami
++ * prieš apmokėjimą ir perduodami į transakciją. Paddle visada pats galutinai patikrina kodą (limitus, galiojimą, tinkamas kainas).
++ */
++import type { PlanId } from "@/lib/plans";
++
++export type DiscountType = "percentage" | "flat" | "flat_per_seat";
++
++export type PaddleDiscount = {
++  id: string;
++  code: string;
++  type: DiscountType;
++  /** percentage: procentai (10 = 10 %); flat ir flat_per_seat: centai. */
++  amount: number;
++  currency: string | null;
++  recur: boolean;
++  maxIntervals: number | null;
++  expiresAt: string | null;
++  usageLimit: number | null;
++  timesUsed: number | null;
++  enabledForCheckout: boolean;
++  status: string;
++  /** Kainų (pri_...) ID, kuriems kodas galioja; tuščias = visoms. */
++  restrictTo: string[];
++};
++
++/** Kodas: tik raidės ir skaičiai (iki 32), nepaisoma didžiųjų raidžių ir tarpų. */
++export function normalizeCode(input: unknown): string | null {
++  if (typeof input !== "string") return null;
++  const c = input.replace(/\s+/g, "").toUpperCase();
++  return /^[A-Z0-9]{1,32}$/.test(c) ? c : null;
++}
++
++const num = (v: unknown): number | null => {
++  if (v === null || v === undefined || v === "") return null;
++  const n = Number(v);
++  return Number.isFinite(n) ? n : null;
++};
++
++/** Paddle atsakymo objektas → mūsų tipas. Netinkama struktūra = null. */
++export function parseDiscount(raw: unknown): PaddleDiscount | null {
++  if (!raw || typeof raw !== "object") return null;
++  const o = raw as Record<string, unknown>;
++  const type = o.type;
++  if (typeof o.id !== "string" || typeof o.code !== "string") return null;
++  if (type !== "percentage" && type !== "flat" && type !== "flat_per_seat") return null;
++  const amount = num(o.amount);
++  if (amount === null || amount < 0) return null;
++  const restrict = Array.isArray(o.restrict_to) ? o.restrict_to.filter((x): x is string => typeof x === "string") : [];
++  return {
++    id: o.id,
++    code: o.code,
++    type,
++    amount,
++    currency: typeof o.currency_code === "string" ? o.currency_code.toUpperCase() : null,
++    recur: o.recur === true,
++    maxIntervals: num(o.maximum_recurring_intervals),
++    expiresAt: typeof o.expires_at === "string" ? o.expires_at : null,
++    usageLimit: num(o.usage_limit),
++    timesUsed: num(o.times_used),
++    enabledForCheckout: o.enabled_for_checkout !== false,
++    status: typeof o.status === "string" ? o.status : "active",
++    restrictTo: restrict,
++  };
++}
++
++/** Kodėl kodo negalima naudoti (lietuviškai) arba null, jei galima. */
++export function discountProblem(d: PaddleDiscount, priceId: string, now: Date = new Date()): string | null {
++  if (d.status !== "active" || !d.enabledForCheckout) return "Tokio nuolaidos kodo nėra arba jis nebegalioja.";
++  if (d.expiresAt && new Date(d.expiresAt).getTime() < now.getTime()) return "Šio kodo galiojimas pasibaigė.";
++  if (d.usageLimit !== null && d.timesUsed !== null && d.timesUsed >= d.usageLimit) return "Šio kodo panaudojimo limitas pasiektas.";
++  if (d.restrictTo.length > 0 && !d.restrictTo.includes(priceId)) return "Šis kodas netinka pasirinktam planui ar laikotarpiui.";
++  if ((d.type === "flat" || d.type === "flat_per_seat") && d.currency !== "EUR") return "Šis kodas netinka eurų apmokėjimui.";
++  return null;
++}
++
++const eur = (n: number) => new Intl.NumberFormat("lt-LT", { style: "currency", currency: "EUR" }).format(n);
++
++export function discountLabel(d: PaddleDiscount): string {
++  if (d.type === "percentage") return `−${String(d.amount).replace(".", ",")} %`;
++  if (d.type === "flat") return `−${eur(d.amount / 100)}`;
++  return `−${eur(d.amount / 100)} už kiekvieną darbuotoją`;
++}
++
++/** Kiek mokėjimų taikoma nuolaida. */
++export function discountDuration(d: PaddleDiscount): string {
++  if (!d.recur) return "taikoma pirmam apmokėjimui";
++  if (d.maxIntervals === null) return "taikoma visiems apmokėjimams";
++  return d.maxIntervals === 1 ? "taikoma pirmam apmokėjimui" : `taikoma pirmiems ${d.maxIntervals} apmokėjimams`;
++}
++
++/** Orientacinė suma su nuolaida (be PVM). Galutinę sumą apskaičiuoja Paddle. */
++export function discountEstimate(d: PaddleDiscount, total: number, seats: number): number {
++  let after = total;
++  if (d.type === "percentage") after = total * (1 - Math.min(100, d.amount) / 100);
++  else if (d.type === "flat") after = total - d.amount / 100;
++  else after = total - (seats * d.amount) / 100;
++  return Math.max(0, Math.round((after + Number.EPSILON) * 100) / 100);
++}
++
++export type { PlanId };
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/src/lib/billing/promoStorage.ts postdiscount/santechnitas-pro-main/src/lib/billing/promoStorage.ts
+--- prediscount/santechnitas-pro-main/src/lib/billing/promoStorage.ts	1970-01-01 00:00:00.000000000 +0000
++++ postdiscount/santechnitas-pro-main/src/lib/billing/promoStorage.ts	2026-12-03 08:51:53.282861210 +0000
+@@ -0,0 +1,43 @@
++import { normalizeCode } from "./discount";
++
++const KEY = "dr-promo";
++const TTL_MS = 30 * 24 * 3600 * 1000; // kodas prisimenamas 30 dienų
++/** Nuorodos parametrai, kuriais galima perduoti kodą: https://svetainė/?kodas=LAUKAS20 */
++export const PROMO_PARAMS = ["kodas", "code", "promo", "nuolaida"] as const;
++
++export function promoFromSearch(search: string): string | null {
++  const p = new URLSearchParams(search);
++  for (const k of PROMO_PARAMS) {
++    const c = normalizeCode(p.get(k));
++    if (c) return c;
++  }
++  return null;
++}
++
++export function savePromo(code: string): void {
++  try {
++    localStorage.setItem(KEY, JSON.stringify({ code, at: Date.now() }));
++  } catch {
++    /* privatus režimas: kodą tiesiog įvesite rankiniu būdu */
++  }
++}
++
++export function readPromo(): string | null {
++  try {
++    const raw = localStorage.getItem(KEY);
++    if (!raw) return null;
++    const v = JSON.parse(raw) as { code?: unknown; at?: unknown };
++    if (typeof v.at !== "number" || Date.now() - v.at > TTL_MS) return clearPromo(), null;
++    return normalizeCode(v.code);
++  } catch {
++    return null;
++  }
++}
++
++export function clearPromo(): void {
++  try {
++    localStorage.removeItem(KEY);
++  } catch {
++    /* nieko */
++  }
++}
+diff -ruN '--exclude=node_modules' '--exclude=*#U0*' prediscount/santechnitas-pro-main/tests/unit/discount.test.ts postdiscount/santechnitas-pro-main/tests/unit/discount.test.ts
+--- prediscount/santechnitas-pro-main/tests/unit/discount.test.ts	1970-01-01 00:00:00.000000000 +0000
++++ postdiscount/santechnitas-pro-main/tests/unit/discount.test.ts	2026-12-03 08:51:53.286341262 +0000
+@@ -0,0 +1,81 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { discountDuration, discountEstimate, discountLabel, discountProblem, normalizeCode, parseDiscount } from "../../src/lib/billing/discount";
++import { promoFromSearch } from "../../src/lib/billing/promoStorage";
++
++const raw = (over: Record<string, unknown> = {}) => ({
++  id: "dsc_01hv6scyf7qdnzcdq01t2y8dx4",
++  status: "active",
++  enabled_for_checkout: true,
++  code: "LAUKAS20",
++  type: "percentage",
++  amount: "20",
++  currency_code: null,
++  recur: false,
++  maximum_recurring_intervals: null,
++  expires_at: null,
++  usage_limit: null,
++  times_used: 0,
++  restrict_to: [],
++  ...over,
++});
++const d = (over: Record<string, unknown> = {}) => parseDiscount(raw(over))!;
++const PRICE = "pri_pro_m";
++const NOW = new Date("2026-12-01T10:00:00Z");
++
++test("normalizeCode: tarpai, didžiosios raidės, netinkami simboliai", () => {
++  assert.equal(normalizeCode(" laukas 20 "), "LAUKAS20");
++  assert.equal(normalizeCode("LAUKAS-20"), null);
++  assert.equal(normalizeCode(""), null);
++  assert.equal(normalizeCode("A".repeat(33)), null);
++  assert.equal(normalizeCode(5), null);
++});
++
++test("parseDiscount: tinkamas ir netinkami objektai", () => {
++  const x = d();
++  assert.equal(x.type, "percentage");
++  assert.equal(x.amount, 20);
++  assert.equal(x.enabledForCheckout, true);
++  assert.equal(parseDiscount(null), null);
++  assert.equal(parseDiscount(raw({ type: "weird" })), null);
++  assert.equal(parseDiscount(raw({ id: 5 })), null);
++  assert.equal(parseDiscount(raw({ amount: "abc" })), null);
++});
++
++test("discountProblem: galiojimas, limitas, kainų apribojimas, valiuta", () => {
++  assert.equal(discountProblem(d(), PRICE, NOW), null);
++  assert.match(discountProblem(d({ status: "archived" }), PRICE, NOW)!, /nebegalioja/);
++  assert.match(discountProblem(d({ enabled_for_checkout: false }), PRICE, NOW)!, /nebegalioja/);
++  assert.match(discountProblem(d({ expires_at: "2026-11-30T00:00:00Z" }), PRICE, NOW)!, /pasibaigė/);
++  assert.equal(discountProblem(d({ expires_at: "2026-12-31T00:00:00Z" }), PRICE, NOW), null);
++  assert.match(discountProblem(d({ usage_limit: 5, times_used: 5 }), PRICE, NOW)!, /limitas/);
++  assert.equal(discountProblem(d({ usage_limit: 5, times_used: 4 }), PRICE, NOW), null);
++  assert.match(discountProblem(d({ restrict_to: ["pri_kita"] }), PRICE, NOW)!, /netinka pasirinktam/);
++  assert.equal(discountProblem(d({ restrict_to: [PRICE] }), PRICE, NOW), null);
++  assert.match(discountProblem(d({ type: "flat", amount: "500", currency_code: "USD" }), PRICE, NOW)!, /eurų/);
++  assert.equal(discountProblem(d({ type: "flat", amount: "500", currency_code: "EUR" }), PRICE, NOW), null);
++});
++
++test("discountLabel ir discountDuration", () => {
++  assert.equal(discountLabel(d()), "−20 %");
++  assert.match(discountLabel(d({ type: "flat", amount: "500", currency_code: "EUR" })), /^−5,00\s€$/);
++  assert.match(discountLabel(d({ type: "flat_per_seat", amount: "100", currency_code: "EUR" })), /už kiekvieną darbuotoją/);
++  assert.equal(discountDuration(d()), "taikoma pirmam apmokėjimui");
++  assert.equal(discountDuration(d({ recur: true, maximum_recurring_intervals: 3 })), "taikoma pirmiems 3 apmokėjimams");
++  assert.equal(discountDuration(d({ recur: true })), "taikoma visiems apmokėjimams");
++});
++
++test("discountEstimate: procentai, fiksuota suma, už vietą, ne mažiau už 0", () => {
++  assert.equal(discountEstimate(d(), 40, 8), 32);
++  assert.equal(discountEstimate(d({ type: "flat", amount: "500", currency_code: "EUR" }), 40, 8), 35);
++  assert.equal(discountEstimate(d({ type: "flat_per_seat", amount: "100", currency_code: "EUR" }), 40, 8), 32);
++  assert.equal(discountEstimate(d({ type: "flat", amount: "99900", currency_code: "EUR" }), 40, 8), 0);
++  assert.equal(discountEstimate(d({ amount: "150" }), 40, 8), 0);
++});
++
++test("promoFromSearch: kodas iš nuorodos", () => {
++  assert.equal(promoFromSearch("?kodas=laukas20"), "LAUKAS20");
++  assert.equal(promoFromSearch("?utm_source=fb&promo=ABC123"), "ABC123");
++  assert.equal(promoFromSearch("?code=NE%20GERAS%21"), null);
++  assert.equal(promoFromSearch(""), null);
++});
