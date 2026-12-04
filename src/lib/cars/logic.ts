@@ -83,6 +83,12 @@ export function carAlerts(c: CarRow, today: string): CarAlert[] {
 }
 
 
+/** Kiek šio automobilio punktų pasibaigę ir kiek reikalauja dėmesio (kortelės antraštės ženkliukui). */
+export function carHealth(c: CarRow, today: string): { expired: number; warn: number } {
+  const alerts = carAlerts(c, today);
+  return { expired: alerts.filter((a) => a.level === "expired").length, warn: alerts.filter((a) => a.level === "warn").length };
+}
+
 export type CalendarCarItem = { car: CarRow; alerts: CarAlert[]; showKmForm: boolean };
 
 /**

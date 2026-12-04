@@ -47,6 +47,14 @@ export function shortDayLabel(k: string): string {
   return `${MONTHS_GEN[m - 1]} ${d} d., ${WEEKDAYS[weekdayIndex(k)].toLowerCase()}`;
 }
 
+/** „gruodžio 5 d.“; kitų metų data su metais: „2027 m. kovo 14 d.“ (metai lyginami su `today`). */
+export function dayLabelLt(k: string, today: string): string {
+  const [y, m, d] = parseKey(k);
+  // Nedalomieji tarpai (\u00A0), kad „d.“ ar „m.“ nepatektų vienišas į naują eilutę.
+  const base = `${MONTHS_GEN[m - 1]} ${d}\u00A0d.`;
+  return y === parseKey(today)[0] ? base : `${y}\u00A0m. ${base}`;
+}
+
 export function formatDuration(totalMinutes: number): string {
   const h = Math.floor(totalMinutes / 60);
   const m = Math.round(totalMinutes - h * 60);

@@ -84,3 +84,10 @@ test("formatDuration", () => {
   assert.equal(formatDuration(59), "0 val. 59 min.");
   assert.equal(formatDuration(125), "2 val. 5 min.");
 });
+
+test("dayLabelLt: einamų metų data be metų, kitų metų – su metais", async () => {
+  const { dayLabelLt } = await import("../../src/lib/dates");
+  assert.equal(dayLabelLt("2026-12-05", "2026-11-22"), "gruodžio 5\u00A0d.");
+  assert.equal(dayLabelLt("2027-03-14", "2026-11-22"), "2027\u00A0m. kovo 14\u00A0d.");
+  assert.equal(dayLabelLt("2025-01-01", "2026-11-22"), "2025\u00A0m. sausio 1\u00A0d.");
+});

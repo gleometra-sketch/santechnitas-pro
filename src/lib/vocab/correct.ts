@@ -55,12 +55,21 @@ function lev1(a: string, b: string): boolean {
   return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
 }
 
+// Dažni verslo žodžiai, kurių niekada netaisome (net jei žodyne atsiranda panašus žodis, pvz. „plienas“ ~ „klientui“).
+const PROTECTED = ["klient", "objekt", "sutart", "samat", "darbuot", "dokument", "uzsakov", "rangov", "adres", "telefon", "pastab", "saskait", "avans"];
+
+// Pirmą raidę leidžiame taisyti tik jei tai įprasta balsų atpažinimo painiava (skardusis/duslusis ar panašūs garsai):
+// „gabelis“ -> „kabelis“, bet „klientui“ -> „plientui“ – ne.
+const CONFUSABLE_FIRST: [string, string][] = [["b", "p"], ["d", "t"], ["g", "k"], ["z", "s"], ["v", "f"], ["c", "s"]];
+const firstOk = (a: string, b: string) => a[0] === b[0] || CONFUSABLE_FIRST.some(([x, y]) => (a[0] === x && b[0] === y) || (a[0] === y && b[0] === x));
+
 function fixWord(word: string): string {
   const f = fold(word);
   if (f.length < 5 || /[^a-z]/.test(f)) return word;
+  if (PROTECTED.some((p) => f.startsWith(p))) return word;
   // Jei jau prasideda žinomu kamienu, žodis teisingas (arba tik kitas linksnis).
   if (STEMS.some((s) => f.startsWith(s.folded))) return word;
-  const hits = STEMS.filter((s) => f.length >= s.folded.length && lev1(f.slice(0, s.folded.length), s.folded));
+  const hits = STEMS.filter((s) => f.length >= s.folded.length && firstOk(f, s.folded) && lev1(f.slice(0, s.folded.length), s.folded));
   if (hits.length === 0) return word;
   hits.sort((a, b) => a.folded.length - b.folded.length);
   // Keli kamienai iš to paties žodžio (vamzd / vamzdz) yra tas pats; skirtingi žodžiai – nevienareikšmiška.

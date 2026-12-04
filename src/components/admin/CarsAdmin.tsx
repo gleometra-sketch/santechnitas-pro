@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteCar, saveCar, setCarActive } from "@/lib/cars/actions";
+import CarHealthBadge from "@/components/CarHealthBadge";
 import CarStatusTiles from "@/components/CarStatusTiles";
 import CarRepairs from "./CarRepairs";
 import { REMINDER_CHOICES, fmtEur, summarizeRepairs, type CarRow, type RepairRow } from "@/lib/cars/logic";
@@ -86,7 +87,7 @@ function CarCard({ car, drivers, history, repairs, today, onMsg }: { car: CarRow
           <p className="truncate text-base font-extrabold">{car.name} <span className="font-bold text-muted">{car.plate}</span></p>
           <p className="truncate text-sm font-semibold text-muted">Vairuotojas: {name(car.driver_id)}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${car.active ? "bg-go-soft text-go-dark" : "bg-surface text-muted"}`}>{car.active ? "Aktyvus" : "Neaktyvus"}</span>
+        <CarHealthBadge car={car} today={today} />
       </div>
       <CarStatusTiles car={car} today={today} />
       <div className="mt-2 flex flex-wrap gap-1.5">

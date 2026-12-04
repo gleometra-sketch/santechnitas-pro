@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createClient } from "@/lib/supabase/server";
+import { getActionContext } from "@/lib/auth/context";
 import { promptText, PROMPT_CORE } from "@/lib/vocab/materials";
 import { correctTranscript } from "@/lib/vocab/correct";
 
@@ -36,14 +37,22 @@ async function elevenLabs(buf: ArrayBuffer, type: string, key: string, model: st
 }
 
 export async function POST(req: Request) {
+  const ctx = await getActionContext();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // Mokama paslauga: tik aktyvios įmonės nariams (be įmonės ar pasibaigus prieigai – ne), kad nebūtų galima naudoti kitų sąskaita.
+  if (!ctx.companyId) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { data: hasAccess } = await supabase.rpc("company_has_access", { cid: ctx.companyId });
+  if (hasAccess !== true) return NextResponse.json({ error: "access-expired" }, { status: 403 });
+
+  // Per didelį failą atmetame dar jo neįkėlę į atmintį.
+  if (Number(req.headers.get("content-length") ?? "0") > MAX_BYTES) return NextResponse.json({ error: "too-large" }, { status: 413 });
+  const type = (req.headers.get("content-type") || "audio/mp4").split(";")[0].trim().toLowerCase();
+  if (!type.startsWith("audio/") && type !== "video/webm" && type !== "video/mp4") return NextResponse.json({ error: "unsupported-type" }, { status: 415 });
 
   const buf = await req.arrayBuffer();
   if (buf.byteLength < 500) return NextResponse.json({ error: "empty" }, { status: 400 });
   if (buf.byteLength > MAX_BYTES) return NextResponse.json({ error: "too-large" }, { status: 413 });
-  const type = req.headers.get("content-type") || "audio/mp4";
 
   const { env } = await getCloudflareContext({ async: true });
   const e = env as unknown as Env;
