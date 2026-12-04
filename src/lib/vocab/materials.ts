@@ -21,7 +21,7 @@ export const VOCAB: VocabGroup[] = [
       "kolektorius", "šilumos izoliacija", "izoliacinis vamzdis", "santechninė juosta", "pakulos",
       "santechninis siūlas", "sanitarinis silikonas", "tarpinė", "užmovinė veržlė", "vamzdžio laikiklis",
       "vamzdžio spaustukas", "dušo komplektas", "dušo kabina", "vonia", "klozetas", "unitazas",
-      "nuleidimo mechanizmas", "praustuvas", "kriauklė", "sifonas", "plovimo mašinos sklendė", "vandens filtras",
+      "nuleidimo mechanizmas", "praustuvas", "kriauklė", "sifonas", "plovimo mašinos sklendė", "plienas", "vandens filtras",
     ],
   },
   {
