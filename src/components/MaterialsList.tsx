@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ListPlus, NotebookPen, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ListPlus, NotebookPen, RotateCcw } from "lucide-react";
 import { patchMaterialItem, setMaterialPurchased, setOfficeNoteDone } from "@/lib/work/actions";
 import NoteToMaterials from "@/components/NoteToMaterials";
+import { stepQty } from "@/lib/work/qty";
 import { UNITS, type AdminMaterialItem, type AdminNote, type MaterialStatusFilter } from "@/lib/work/types";
 
 const fmtDate = (iso: string) =>
@@ -39,6 +40,8 @@ function Row({ item, purchased, onToggled, onError }: Props) {
   const [flash, setFlash] = useState(false);
   const saved = useRef({ name: item.name, quantity: item.quantity, unit: item.unit });
   const rowRef = useRef<HTMLLIElement>(null);
+  const qtyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (qtyTimer.current) clearTimeout(qtyTimer.current); }, []);
 
   // Po serverio duomenų atnaujinimo sinchronizuojame laukus, bet nelaužome to, ką žmogus šiuo metu rašo.
   useEffect(() => {
@@ -76,6 +79,7 @@ function Row({ item, purchased, onToggled, onError }: Props) {
   };
 
   const commitQty = () => {
+    if (qtyTimer.current) { clearTimeout(qtyTimer.current); qtyTimer.current = null; }
     const q = Number(qty.replace(",", "."));
     if (!Number.isFinite(q) || q <= 0) {
       setQty(qtyText(saved.current.quantity));
@@ -84,6 +88,19 @@ function Row({ item, purchased, onToggled, onError }: Props) {
     const rounded = Math.round(q * 100) / 100;
     setQty(qtyText(rounded));
     if (rounded !== saved.current.quantity) void save({ quantity: rounded });
+  };
+
+  // Rodyklės: kiekis keičiasi iškart, o į serverį siunčiama po trumpos pauzės (kad greitai spaudžiant nebūtų daug užklausų).
+  const upQty = stepQty(qty, 1);
+  const downQty = stepQty(qty, -1);
+  const stepTo = (next: string) => {
+    setQty(next);
+    if (qtyTimer.current) clearTimeout(qtyTimer.current);
+    qtyTimer.current = setTimeout(() => {
+      qtyTimer.current = null;
+      const q = Math.round(Number(next.replace(",", ".")) * 100) / 100;
+      if (Number.isFinite(q) && q > 0 && q !== saved.current.quantity) void save({ quantity: q });
+    }, 600);
   };
 
   const changeUnit = (u: string) => {
@@ -129,16 +146,37 @@ function Row({ item, purchased, onToggled, onError }: Props) {
         >
           {name}
         </button>
-        <input
-          aria-label={`Kiekis: ${item.name}`}
-          inputMode="decimal"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          onBlur={commitQty}
-          onKeyDown={enterBlurs}
-          onFocus={(e) => e.currentTarget.select()}
-          className={`${cell} w-12 px-0.5 tabular-nums ${flashCls}`}
-        />
+        {/* Kiekis su rodyklėmis: ▲ didina, ▼ mažina (skaičių galima ir įrašyti ranka). */}
+        <div className="flex shrink-0 flex-col items-center">
+          <button
+            type="button"
+            disabled={upQty === null}
+            onClick={() => upQty && stepTo(upQty)}
+            aria-label={`Kiekis: padidinti (${item.name})`}
+            className="flex h-7 w-12 items-center justify-center rounded-md text-muted hover:bg-surface active:bg-accent-soft disabled:opacity-30"
+          >
+            <ChevronUp size={20} aria-hidden />
+          </button>
+          <input
+            aria-label={`Kiekis: ${item.name}`}
+            inputMode="decimal"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            onBlur={commitQty}
+            onKeyDown={enterBlurs}
+            onFocus={(e) => e.currentTarget.select()}
+            className={`${cell} h-9 w-12 px-0.5 tabular-nums ${flashCls}`}
+          />
+          <button
+            type="button"
+            disabled={downQty === null}
+            onClick={() => downQty && stepTo(downQty)}
+            aria-label={`Kiekis: sumažinti (${item.name})`}
+            className="flex h-7 w-12 items-center justify-center rounded-md text-muted hover:bg-surface active:bg-accent-soft disabled:opacity-30"
+          >
+            <ChevronDown size={20} aria-hidden />
+          </button>
+        </div>
         <select
           aria-label={`Matavimo vienetas: ${item.name}`}
           value={unit}
