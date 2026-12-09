@@ -79,3 +79,25 @@ Telegram prijungimas yra vienas (`telegram_links`, skiltis Valdymas → Telegram
 
 ## Senasis Python botas
 Atskiras `bot.py` (kuris buvo sukurtas pirmame pokalbyje) šiai programai nebereikalingas: webhook veikia pačioje programoje.
+
+## Vadovo komandos
+
+Veikia tik pokalbiams, prijungtiems įmonės savininko ar administratoriaus (teisės tikrinamos kiekvieną kartą). Jei pokalbis prijungtas prie kelių įmonių, atsakoma po žinutę kiekvienai. Komandos nenaudoja plano Telegram žinučių limito.
+
+| Komanda | Ką rodo |
+|---|---|
+| `/siandien` | kas dirba dabar (su pertraukomis), šiandienos darbai, laukiančios sąmatos/sutartys, neįsigytos medžiagos, automobilių terminai |
+| `/samatos` | laukia kliento atsakymo (kiek dienų), patvirtintos/atmestos per 30 d., galiojimas, juodraščiai |
+| `/sutartys` | tas pats sutartims (laukia parašo, pasirašytos) |
+| `/medziagos` | kas nupirkta nebuvo, pagal objektą, kas prašė ir prieš kiek dienų |
+| `/islaidos [YYYY-MM]` | automobilių išlaidos mėnesiui ir metams, pagal kategoriją ir automobilį, paskutiniai įrašai |
+
+### Komandų meniu (vieną kartą)
+
+Kad Telegram rodytų komandų sąrašą paspaudus „/“, vieną kartą iškvieskite (pakeiskite `<TOKEN>`):
+
+```
+curl -X POST "https://api.telegram.org/bot<TOKEN>/setMyCommands" -H "Content-Type: application/json" -d '{"commands":[{"command":"siandien","description":"Kas vyksta šiandien"},{"command":"samatos","description":"Sąmatų būklė"},{"command":"sutartys","description":"Sutarčių būklė"},{"command":"medziagos","description":"Ką reikia nupirkti"},{"command":"islaidos","description":"Automobilių išlaidos"},{"command":"pranesimai","description":"Pranešimų nustatymai"},{"command":"pagalba","description":"Komandų sąrašas"}]}'
+```
+
+PowerShell: `Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot<TOKEN>/setMyCommands" -ContentType "application/json" -Body '<tas pats JSON>'`.

@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessage } from "./api";
+import { REPORT_COMMANDS, runReport, type ReportCommand } from "./commands";
 import { CATEGORIES, esc, isCategory, isValidStartToken, parseCommand, sha256Hex, type Category } from "./core";
 
 export type TelegramUpdate = {
@@ -14,6 +15,14 @@ const HELP = [
   "<b>DarboRitmas botas</b>",
   "Čia gausite pranešimus iš savo įmonės programos.",
   "",
+  "<b>Vadovui</b>",
+  "/siandien – kas dirba, šiandienos darbai, terminai",
+  "/samatos – sąmatų būklė",
+  "/sutartys – sutarčių būklė",
+  "/medziagos – ką reikia nupirkti",
+  "/islaidos – automobilių išlaidos (pvz. /islaidos 2026-11)",
+  "",
+  "<b>Pranešimai</b>",
   "/pranesimai – kokias kategorijas gaunate",
   "/isjungti &lt;kategorija&gt; – nebegauti kategorijos",
   "/ijungti &lt;kategorija&gt; – vėl gauti kategoriją",
@@ -57,6 +66,20 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
     case "help":
       await reply(HELP);
       return;
+    case "siandien":
+    case "samatos":
+    case "sutartys":
+    case "medziagos":
+    case "islaidos": {
+      if (!REPORT_COMMANDS.includes(cmd.name)) return;
+      try {
+        for (const m of await runReport(db, chatId, cmd.name as ReportCommand, cmd.arg)) await reply(m);
+      } catch (e) {
+        console.error("Telegram ataskaita nepavyko:", e);
+        await reply("Nepavyko surinkti duomenų. Bandykite dar kartą.");
+      }
+      return;
+    }
     case "atsijungti": {
       const { data } = await db.from("telegram_links").delete().eq("chat_id", chatId).select("id");
       await reply(data && data.length > 0 ? "Pokalbis atjungtas. Pranešimų daugiau negausite." : NOT_LINKED);
