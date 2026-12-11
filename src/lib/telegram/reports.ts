@@ -141,33 +141,52 @@ export function formatDocuments(kind: "estimate" | "contract", rows: DocRow[], t
 
 /* ------------------------------------------------------------------ /medziagos */
 
-export type MaterialLine = { name: string; quantity: number; unit: string; project: string | null; requester: string | null; createdAt: string; comment: string | null };
+export type MaterialLine = { id?: string; name: string; quantity: number; unit: string; project: string | null; requester: string | null; createdAt: string; comment: string | null };
 
 const qty = (n: number) => String(Number(n.toFixed(2))).replace(".", ",");
 
-export function formatMaterials(lines: MaterialLine[], now: Date): string {
-  if (lines.length === 0) return "<b>🧱 Medžiagos</b>\n\nNeįsigytų medžiagų nėra ✅";
+const MAX_MATERIAL_LINES = 30;
+export const MATERIAL_BUTTONS = 8;
+
+/** Eilutės tokia tvarka, kokia rodomos žinutėje: objektai pagal kiekį, viduje seniausios pirmos. */
+export function orderMaterials(lines: MaterialLine[]): { project: string; items: MaterialLine[] }[] {
   const groups = new Map<string, MaterialLine[]>();
   for (const l of lines) {
     const k = l.project ?? "Be objekto";
     groups.set(k, [...(groups.get(k) ?? []), l]);
   }
+  let left = MAX_MATERIAL_LINES;
+  const out: { project: string; items: MaterialLine[] }[] = [];
+  for (const [project, items] of [...groups.entries()].sort((a, b) => b[1].length - a[1].length)) {
+    if (left <= 0) break;
+    const sorted = [...items].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, left);
+    left -= sorted.length;
+    out.push({ project, items: sorted });
+  }
+  return out;
+}
+
+export function formatMaterials(lines: MaterialLine[], now: Date): string {
+  if (lines.length === 0) return "<b>🧱 Medžiagos</b>\n\nNeįsigytų medžiagų nėra ✅";
   const out: string[] = [`<b>🧱 Reikia nupirkti (${lines.length})</b>`];
   let shown = 0;
-  const MAX = 30;
-  for (const [project, items] of [...groups.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    if (shown >= MAX) break;
-    out.push("", `<b>${esc(project)}</b>`);
-    for (const it of items.sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-      if (shown >= MAX) break;
+  for (const g of orderMaterials(lines)) {
+    out.push("", `<b>${esc(g.project)}</b>`);
+    for (const it of g.items) {
       const age = daysAgo(it.createdAt, now);
       out.push(`• ${qty(it.quantity)} ${esc(it.unit)} ${esc(it.name)}${it.requester ? ` (${esc(it.requester)}${age > 0 ? `, ${age} d.` : ""})` : age > 0 ? ` (${age} d.)` : ""}`);
       shown++;
     }
   }
   if (lines.length > shown) out.push("", `… ir dar ${lines.length - shown}. Visą sąrašą žiūrėkite programoje: Medžiagos.`);
-  else out.push("", "Pažymėti nupirktas galima programoje: Medžiagos.");
+  out.push("", "Mygtukai apačioje pažymi medžiagą nupirkta.");
   return finish(out.join("\n"));
+}
+
+/** Mygtukai „✅ nupirkta“ pirmoms eilutėms (callback_data: mp:<uuid>, telpa į Telegram 64 baitų ribą). */
+export function materialKeyboard(lines: MaterialLine[]): { inline_keyboard: { text: string; callback_data: string }[][] } {
+  const first = orderMaterials(lines).flatMap((g) => g.items).filter((i) => i.id).slice(0, MATERIAL_BUTTONS);
+  return { inline_keyboard: first.map((i) => [{ text: `✅ ${qty(i.quantity)} ${i.unit} ${i.name}`.slice(0, 60), callback_data: `mp:${i.id}` }]) };
 }
 
 /* ------------------------------------------------------------------ /islaidos */

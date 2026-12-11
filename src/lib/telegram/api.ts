@@ -6,14 +6,16 @@ export type SendResult = { ok: true } | { ok: false; blocked: boolean; error: st
  * Siunčia žinutę per Telegram Bot API. Niekada nemeta klaidos: grąžina rezultatą.
  * `blocked` = vartotojas sustabdė botą arba ištrynė pokalbį, tokį prijungimą verta pašalinti.
  */
-export async function sendMessage(chatId: number, html: string): Promise<SendResult> {
+export type InlineKeyboard = { inline_keyboard: { text: string; callback_data: string }[][] };
+
+export async function sendMessage(chatId: number, html: string, markup?: InlineKeyboard): Promise<SendResult> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return { ok: false, blocked: false, error: "TELEGRAM_BOT_TOKEN nenustatytas" };
   try {
     const res = await fetch(`${API}/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) }),
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) return { ok: true };
@@ -23,4 +25,28 @@ export async function sendMessage(chatId: number, html: string): Promise<SendRes
   } catch (e) {
     return { ok: false, blocked: false, error: e instanceof Error ? e.message : "tinklo klaida" };
   }
+}
+
+/** Greitas atsakymas į mygtuko paspaudimą (nuima „kraunasi“ ir parodo trumpą pranešimą). */
+export async function answerCallbackQuery(id: string, text: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  await fetch(`${API}/bot${token}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ callback_query_id: id, text: text.slice(0, 190) }),
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined);
+}
+
+/** Pakeičia žinutės mygtukus (tuščias sąrašas juos pašalina). */
+export async function editReplyMarkup(chatId: number, messageId: number, markup: InlineKeyboard): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  await fetch(`${API}/bot${token}/editMessageReplyMarkup`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, message_id: messageId, reply_markup: markup }),
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined);
 }

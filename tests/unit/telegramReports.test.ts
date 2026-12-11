@@ -96,3 +96,17 @@ test("parseMonthArg", () => {
   assert.equal(parseMonthArg("2026-13", TODAY), null);
   assert.equal(parseMonthArg("lapkritis", TODAY), null);
 });
+
+test("medžiagų mygtukai: tik su id, riba 8, callback telpa į 64 baitus", async () => {
+  const { materialKeyboard } = await import("../../src/lib/telegram/reports");
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const lines = Array.from({ length: 12 }, (_, i) => ({ id: id(i), name: "Labai ilgas medžiagos pavadinimas ".repeat(4), quantity: 1, unit: "vnt.", project: "A", requester: null, createdAt: `2026-12-0${(i % 8) + 1}T08:00:00Z`, comment: null }));
+  const kb = materialKeyboard([...lines, { ...lines[0], id: undefined }]);
+  assert.equal(kb.inline_keyboard.length, 8);
+  for (const [b] of kb.inline_keyboard) {
+    assert.ok(Buffer.byteLength(b.callback_data) <= 64);
+    assert.ok(b.text.length <= 60);
+    assert.match(b.callback_data, /^mp:[0-9a-f-]{36}$/);
+  }
+  assert.deepEqual(materialKeyboard([]).inline_keyboard, []);
+});

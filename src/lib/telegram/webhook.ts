@@ -1,9 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessage } from "./api";
-import { REPORT_COMMANDS, runReport, type ReportCommand } from "./commands";
+import { handleCallback, REPORT_COMMANDS, runReport, type CallbackQuery, type ReportCommand } from "./commands";
 import { CATEGORIES, esc, isCategory, isValidStartToken, parseCommand, sha256Hex, type Category } from "./core";
 
 export type TelegramUpdate = {
+  callback_query?: CallbackQuery;
   message?: {
     text?: string;
     chat: { id: number; type: string };
@@ -35,6 +36,7 @@ const NOT_LINKED =
   "Šis pokalbis dar neprijungtas. Programoje atidarykite <b>Valdymas → Telegram</b> ir paspauskite „Prijungti Telegram“.";
 
 export async function handleUpdate(update: TelegramUpdate): Promise<void> {
+  if (update.callback_query) return void (await handleCallback(createAdminClient(), update.callback_query));
   const msg = update.message;
   if (!msg) return;
   const chatId = msg.chat.id;
@@ -73,7 +75,7 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
     case "islaidos": {
       if (!REPORT_COMMANDS.includes(cmd.name)) return;
       try {
-        for (const m of await runReport(db, chatId, cmd.name as ReportCommand, cmd.arg)) await reply(m);
+        for (const m of await runReport(db, chatId, cmd.name as ReportCommand, cmd.arg)) await sendMessage(chatId, m.text, m.markup);
       } catch (e) {
         console.error("Telegram ataskaita nepavyko:", e);
         await reply("Nepavyko surinkti duomenų. Bandykite dar kartą.");

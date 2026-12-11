@@ -48,7 +48,7 @@ Telegram turi žinoti jūsų adresą. Vykdykite (pakeiskite trys reikšmės):
 curl -sS "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
   -d "url=https://<JUSU-DOMENAS>/api/telegram/webhook" \
   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>" \
-  -d 'allowed_updates=["message"]'
+  -d 'allowed_updates=["message","callback_query"]'
 ```
 
 Atsakymas turi būti `{"ok":true,...}`. Būseną galima pažiūrėti: `https://api.telegram.org/bot<TOKEN>/getWebhookInfo`
@@ -101,3 +101,7 @@ curl -X POST "https://api.telegram.org/bot<TOKEN>/setMyCommands" -H "Content-Typ
 ```
 
 PowerShell: `Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot<TOKEN>/setMyCommands" -ContentType "application/json" -Body '<tas pats JSON>'`.
+
+### Mygtukai
+
+`/medziagos` žinutės apačioje rodo mygtukus „✅ kiekis pavadinimas“ (pirmoms 8 eilutėms). Paspaudus medžiaga pažymima nupirkta, o mygtukas dingsta. Jei webhook'ą registravote anksčiau, **perregistruokite jį** su `allowed_updates=["message","callback_query"]` (žr. 3 skyrių), kitaip Telegram mygtukų paspaudimų nesiųs.

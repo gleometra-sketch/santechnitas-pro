@@ -7,11 +7,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { carAlerts, type CarRow } from "@/lib/cars/logic";
 import { monthKey, todayKey } from "@/lib/dates";
 import { esc } from "./core";
+import { answerCallbackQuery, editReplyMarkup, type InlineKeyboard } from "./api";
 import {
   finish,
   formatDocuments,
   formatExpenses,
   formatMaterials,
+  materialKeyboard,
   formatToday,
   type DocRow,
   type ExpenseRow,
@@ -142,7 +144,7 @@ async function loadDocs(db: Db, companyId: string, kind: "estimate" | "contract"
 async function loadMaterials(db: Db, companyId: string): Promise<MaterialLine[]> {
   const { data: items } = await db
     .from("material_request_items")
-    .select("material_name, quantity, unit, created_at, request_id")
+    .select("id, material_name, quantity, unit, created_at, request_id")
     .eq("company_id", companyId)
     .eq("status", "needed")
     .order("created_at", { ascending: true })
@@ -160,6 +162,7 @@ async function loadMaterials(db: Db, companyId: string): Promise<MaterialLine[]>
   return rows.map((r) => {
     const q = reqMap.get(r.request_id);
     return {
+      id: r.id,
       name: r.material_name,
       quantity: Number(r.quantity),
       unit: r.unit,
@@ -190,21 +193,24 @@ export function parseMonthArg(arg: string, today: string): string | null {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(a) ? a : null;
 }
 
+export type ReportMessage = { text: string; markup?: InlineKeyboard };
+
 /** Grąžina paruoštą HTML žinutę (arba kelias – po vieną kiekvienai įmonei). */
-export async function runReport(db: Db, chatId: number, cmd: ReportCommand, arg: string, now = new Date()): Promise<string[]> {
+export async function runReport(db: Db, chatId: number, cmd: ReportCommand, arg: string, now = new Date()): Promise<ReportMessage[]> {
   const scopes = await adminScopes(db, chatId);
-  if (scopes.length === 0) return ["Šios komandos prieinamos tik įmonės savininkui ar administratoriui. Prijunkite Telegram programoje: <b>Valdymas → Telegram</b>."];
+  if (scopes.length === 0) return [{ text: "Šios komandos prieinamos tik įmonės savininkui ar administratoriui. Prijunkite Telegram programoje: <b>Valdymas → Telegram</b>." }];
   const today = todayKey(now);
   let ym = "";
   if (cmd === "islaidos") {
     const p = parseMonthArg(arg, today);
-    if (!p) return ["Mėnesį nurodykite taip: /islaidos 2026-11"];
+    if (!p) return [{ text: "Mėnesį nurodykite taip: /islaidos 2026-11" }];
     ym = p;
   }
-  const out: string[] = [];
+  const out: ReportMessage[] = [];
   for (const s of scopes) {
     const head = scopes.length > 1 ? `🏢 <b>${esc(s.companyName)}</b>\n` : "";
     let body: string;
+    let markup: InlineKeyboard | undefined;
     switch (cmd) {
       case "siandien":
         body = formatToday(await loadToday(db, s.companyId, now), now, today);
@@ -216,7 +222,11 @@ export async function runReport(db: Db, chatId: number, cmd: ReportCommand, arg:
         body = formatDocuments("contract", await loadDocs(db, s.companyId, "contract", today), today, now);
         break;
       case "medziagos":
-        body = formatMaterials(await loadMaterials(db, s.companyId), now);
+        {
+          const lines = await loadMaterials(db, s.companyId);
+          body = formatMaterials(lines, now);
+          if (lines.length) markup = materialKeyboard(lines);
+        }
         break;
       case "islaidos": {
         const { rows, cars } = await loadExpenses(db, s.companyId, ym);
@@ -224,7 +234,40 @@ export async function runReport(db: Db, chatId: number, cmd: ReportCommand, arg:
         break;
       }
     }
-    out.push(finish(head + body));
+    out.push({ text: finish(head + body), markup });
   }
   return out;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type CallbackQuery = {
+  id: string;
+  data?: string;
+  from?: { id: number };
+  message?: { message_id: number; chat: { id: number; type: string }; reply_markup?: InlineKeyboard };
+};
+
+/** Mygtukas „✅ nupirkta“: atnaujina medžiagą ir pašalina paspaustą mygtuką. */
+export async function handleCallback(db: Db, cq: CallbackQuery): Promise<void> {
+  const chatId = cq.message?.chat.id;
+  const m = /^mp:(.+)$/.exec(cq.data ?? "");
+  if (!chatId || cq.message?.chat.type !== "private" || !m || !UUID.test(m[1])) return void (await answerCallbackQuery(cq.id, "Nežinomas veiksmas."));
+  const scopes = await adminScopes(db, chatId);
+  if (scopes.length === 0) return void (await answerCallbackQuery(cq.id, "Neturite teisės."));
+  const { data, error } = await db
+    .from("material_request_items")
+    .update({ status: "purchased" })
+    .eq("id", m[1])
+    .eq("status", "needed")
+    .in("company_id", scopes.map((s) => s.companyId))
+    .select("material_name");
+  if (error) {
+    console.error("Telegram: nepavyko pažymėti nupirkta:", error.message);
+    return void (await answerCallbackQuery(cq.id, "Nepavyko. Bandykite dar kartą."));
+  }
+  const done = (data ?? []).length > 0;
+  await answerCallbackQuery(cq.id, done ? `✅ Nupirkta: ${data![0].material_name}` : "Jau pažymėta arba nerasta.");
+  const kb = cq.message?.reply_markup?.inline_keyboard;
+  if (kb) await editReplyMarkup(chatId, cq.message!.message_id, { inline_keyboard: kb.filter((row) => !row.some((b) => b.callback_data === cq.data)) });
 }
