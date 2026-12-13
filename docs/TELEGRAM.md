@@ -124,3 +124,17 @@ Tik savininkui / administratoriui. Rida, išlaidos ir terminai įrašomi tiesiai
 Kortelės mygtukai: 🛣 Rida · 🔧 Remontas / išlaida (pasirenkama kategorija, tada rašoma `85 Aprašas`) · 🛢 Tepalai pakeisti · 📅 Terminai (+6 mėn., +1 / +2 metai arba įvesti datą) · 📜 Istorija. Po remonto, tepalų ar datos pakeitimo rodomas mygtukas „↩️ Atšaukti“. Ridos atšaukti negalima (rodmuo negali mažėti).
 
 Dialogas (pvz. po „🛣 Rida“ botas laukia skaičiaus) galioja 10 min. Reikia migracijos `0029_telegram_pending.sql`.
+
+## Sąmatos ir sutartys per Telegram
+
+Tik savininkui / administratoriui. Reikia migracijos `0030_telegram_documents.sql`.
+
+| Komanda | Veiksmas |
+|---|---|
+| `/samata` | sąmatų sąrašas (išsiųstos, laukiančios kliento, pirmos), paspaudus – kortelė |
+| `/sutartis` | tas pats sutartims |
+| `/samatos`, `/sutartys` | santrauka su mygtuku „Atidaryti sąrašą“ |
+
+Kortelės mygtukai: **📤 Išsiųsti** (juodraštį paverčia išsiųstu ir sukuria nuorodą klientui; galioja tos pačios patikros kaip programoje, pvz. sąmatoje turi būti eilučių) · **📱 SMS klientui** (atidaro telefono žinučių programą su paruoštu tekstu ir kliento numeriu) · **💬 WhatsApp** · **🔗 Rodyti nuorodą** · **❌ Atšaukti** (su patvirtinimu).
+
+SMS mygtukas: Telegram URL mygtukai priima tik `https`, todėl jis veda į puslapį `/sms`, kuris iškart atidaro žinučių programą (`sms:`). Nuoroda pasirašoma HMAC (`TELEGRAM_WEBHOOK_SECRET`), todėl niekas negali sukurti savo tekstu nuorodos jūsų domene. Mygtukas veikia telefone; kompiuteryje Telegram atidarys puslapį, bet SMS išsiųsti negalės. Jei kliento telefono nėra, žinučių programa atsidaro be gavėjo.

@@ -6,7 +6,8 @@ export type SendResult = { ok: true } | { ok: false; blocked: boolean; error: st
  * Siunčia žinutę per Telegram Bot API. Niekada nemeta klaidos: grąžina rezultatą.
  * `blocked` = vartotojas sustabdė botą arba ištrynė pokalbį, tokį prijungimą verta pašalinti.
  */
-export type InlineKeyboard = { inline_keyboard: { text: string; callback_data: string }[][] };
+export type InlineButton = { text: string; callback_data: string } | { text: string; url: string };
+export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 
 export async function sendMessage(chatId: number, html: string, markup?: InlineKeyboard): Promise<SendResult> {
   const token = process.env.TELEGRAM_BOT_TOKEN;

@@ -8,6 +8,7 @@ import { carAlerts, type CarRow } from "@/lib/cars/logic";
 import { monthKey, todayKey } from "@/lib/dates";
 import { esc } from "./core";
 import { AUTO_CALLBACK, handleAutoCallback } from "./auto";
+import { DOC_CALLBACK, handleDocCallback } from "./docs";
 import { answerCallbackQuery, editReplyMarkup, type InlineKeyboard } from "./api";
 import {
   finish,
@@ -218,9 +219,11 @@ export async function runReport(db: Db, chatId: number, cmd: ReportCommand, arg:
         break;
       case "samatos":
         body = formatDocuments("estimate", await loadDocs(db, s.companyId, "estimate", today), today, now);
+        markup = { inline_keyboard: [[{ text: "📋 Atidaryti sąrašą (siųsti, atšaukti)", callback_data: "ql:e" }]] };
         break;
       case "sutartys":
         body = formatDocuments("contract", await loadDocs(db, s.companyId, "contract", today), today, now);
+        markup = { inline_keyboard: [[{ text: "📋 Atidaryti sąrašą (siųsti, atšaukti)", callback_data: "ql:c" }]] };
         break;
       case "medziagos":
         {
@@ -252,6 +255,7 @@ export type CallbackQuery = {
 /** Mygtukas „✅ nupirkta“: atnaujina medžiagą ir pašalina paspaustą mygtuką. */
 export async function handleCallback(db: Db, cq: CallbackQuery): Promise<void> {
   const chatId = cq.message?.chat.id;
+  if (DOC_CALLBACK.test(cq.data ?? "")) return void (await handleDocCallback(db, cq));
   if (AUTO_CALLBACK.test(cq.data ?? "")) return void (await handleAutoCallback(db, cq));
   const m = /^mp:(.+)$/.exec(cq.data ?? "");
   if (!chatId || cq.message?.chat.type !== "private" || !m || !UUID.test(m[1])) return void (await answerCallbackQuery(cq.id, "Nežinomas veiksmas."));
@@ -271,5 +275,5 @@ export async function handleCallback(db: Db, cq: CallbackQuery): Promise<void> {
   const done = (data ?? []).length > 0;
   await answerCallbackQuery(cq.id, done ? `✅ Nupirkta: ${data![0].material_name}` : "Jau pažymėta arba nerasta.");
   const kb = cq.message?.reply_markup?.inline_keyboard;
-  if (kb) await editReplyMarkup(chatId, cq.message!.message_id, { inline_keyboard: kb.filter((row) => !row.some((b) => b.callback_data === cq.data)) });
+  if (kb) await editReplyMarkup(chatId, cq.message!.message_id, { inline_keyboard: kb.filter((row) => !row.some((b) => "callback_data" in b && b.callback_data === cq.data)) });
 }

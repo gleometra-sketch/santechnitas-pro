@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { addMonthsKey, dateField, normPlate, parseDateInput, parseKmInput, parseRepairInput, splitPlate } from "../../src/lib/telegram/autoParse";
 import { carCardText, carKeyboard, carListView, categoryKeyboard, dateActionKeyboard, dateMenuKeyboard, historyText, worstLevel } from "../../src/lib/telegram/autoView";
 import type { CarRow } from "../../src/lib/cars/logic";
+import type { InlineButton } from "../../src/lib/telegram/api";
+
+const cbData = (b: InlineButton): string => ("callback_data" in b ? b.callback_data : "");
 
 const TODAY = "2026-12-11";
 const car = (o: Partial<CarRow> = {}): CarRow => ({
@@ -59,7 +62,7 @@ test("sąrašas: rūšiuoja pagal blogumą, riboja mygtukus, ištrina HTML", () 
   assert.ok(v.text.indexOf("Senas") < v.text.indexOf("VW"));
   assert.ok(v.text.includes("VW &lt;Caddy&gt;"));
   assert.equal(v.markup!.inline_keyboard.length, 2);
-  assert.match(v.markup!.inline_keyboard[0][0].callback_data, /^ac:/);
+  assert.match(cbData(v.markup!.inline_keyboard[0][0]), /^ac:/);
   const many = Array.from({ length: 30 }, (_, i) => car({ id: `00000000-0000-4000-8000-${String(i + 10).padStart(12, "0")}` }));
   assert.equal(carListView(many, TODAY).markup!.inline_keyboard.length, 20);
   assert.match(carListView([], TODAY).text, /dar nėra/);
@@ -73,7 +76,7 @@ test("kortelė ir klaviatūros telpa į Telegram ribas", () => {
   const id = car().id;
   const kbs = [carKeyboard(id, [{ text: "u", callback_data: `ur:${id}` }]), categoryKeyboard(id), dateMenuKeyboard(id), dateActionKeyboard(id, "k")];
   for (const kb of kbs) for (const row of kb.inline_keyboard) for (const b of row) {
-    assert.ok(Buffer.byteLength(b.callback_data) <= 64, b.callback_data);
+    assert.ok(Buffer.byteLength(cbData(b)) <= 64, cbData(b));
     assert.ok(b.text.length > 0 && b.text.length <= 60);
   }
   assert.equal(dateField("k")?.col, "kasko_until");

@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessage } from "./api";
+import { DOC_COMMANDS, handleDocCommand } from "./docs";
 import { AUTO_COMMANDS, handleAutoCommand, handlePending } from "./auto";
 import { handleCallback, REPORT_COMMANDS, runReport, type CallbackQuery, type ReportCommand } from "./commands";
 import { CATEGORIES, esc, isCategory, isValidStartToken, parseCommand, sha256Hex, type Category } from "./core";
@@ -23,6 +24,10 @@ const HELP = [
   "/sutartys – sutarčių būklė",
   "/medziagos – ką reikia nupirkti",
   "/islaidos – automobilių išlaidos (pvz. /islaidos 2026-11)",
+  "",
+  "<b>Sąmatos ir sutartys</b>",
+  "/samata – sąmatų sąrašas: siųsti klientui (SMS, WhatsApp, nuoroda), atšaukti",
+  "/sutartis – tas pats sutartims",
   "",
   "<b>Automobiliai</b>",
   "/auto – sąrašas ir kortelės su mygtukais (rida, remontas, tepalai, terminai)",
@@ -94,6 +99,16 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
       }
       return;
     }
+    case "samata":
+    case "sutartis":
+      if (!DOC_COMMANDS.includes(cmd.name)) return;
+      try {
+        await handleDocCommand(db, chatId, cmd.name);
+      } catch (e) {
+        console.error("Telegram dokumentų klaida:", e);
+        await reply("Nepavyko įvykdyti. Bandykite dar kartą.");
+      }
+      return;
     case "auto":
     case "km":
     case "remontas":
