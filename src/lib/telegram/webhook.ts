@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessage } from "./api";
+import { AUTO_COMMANDS, handleAutoCommand, handlePending } from "./auto";
 import { handleCallback, REPORT_COMMANDS, runReport, type CallbackQuery, type ReportCommand } from "./commands";
 import { CATEGORIES, esc, isCategory, isValidStartToken, parseCommand, sha256Hex, type Category } from "./core";
 
@@ -22,6 +23,15 @@ const HELP = [
   "/sutartys – sutarčių būklė",
   "/medziagos – ką reikia nupirkti",
   "/islaidos – automobilių išlaidos (pvz. /islaidos 2026-11)",
+  "",
+  "<b>Automobiliai</b>",
+  "/auto – sąrašas ir kortelės su mygtukais (rida, remontas, tepalai, terminai)",
+  "/km ABC123 154300 – atnaujinti ridą",
+  "/remontas ABC123 85 Stabdžių kaladėlės – įrašyti išlaidą",
+  "/ta ABC123 2027-05-14 – techninės apžiūros data",
+  "/tepalai ABC123 – tepalai pakeisti dabar",
+  "/auto ABC123 kasko NR-123 – poliso numeris",
+  "/atsaukti – nutraukti pradėtą įvedimą",
   "",
   "<b>Pranešimai</b>",
   "/pranesimai – kokias kategorijas gaunate",
@@ -48,12 +58,14 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
   }
 
   const cmd = parseCommand(msg.text);
+  const db = createAdminClient();
   if (!cmd) {
+    if (await handlePending(db, chatId, msg.text ?? "")) return;
     await reply("Nesupratau. Komandų sąrašas: /pagalba");
     return;
   }
-
-  const db = createAdminClient();
+  // Nauja komanda nutraukia nebaigtą dialogą (/atsaukti tai daro pati).
+  if (cmd.name !== "atsaukti") await db.from("telegram_pending").delete().eq("chat_id", chatId);
 
   switch (cmd.name) {
     case "start": {
@@ -82,6 +94,20 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
       }
       return;
     }
+    case "auto":
+    case "km":
+    case "remontas":
+    case "ta":
+    case "tepalai":
+    case "atsaukti":
+      if (!AUTO_COMMANDS.includes(cmd.name)) return;
+      try {
+        await handleAutoCommand(db, chatId, cmd.name, cmd.arg);
+      } catch (e) {
+        console.error("Telegram /auto klaida:", e);
+        await reply("Nepavyko įvykdyti. Bandykite dar kartą.");
+      }
+      return;
     case "atsijungti": {
       const { data } = await db.from("telegram_links").delete().eq("chat_id", chatId).select("id");
       await reply(data && data.length > 0 ? "Pokalbis atjungtas. Pranešimų daugiau negausite." : NOT_LINKED);

@@ -105,3 +105,22 @@ PowerShell: `Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot<T
 ### Mygtukai
 
 `/medziagos` žinutės apačioje rodo mygtukus „✅ kiekis pavadinimas“ (pirmoms 8 eilutėms). Paspaudus medžiaga pažymima nupirkta, o mygtukas dingsta. Jei webhook'ą registravote anksčiau, **perregistruokite jį** su `allowed_updates=["message","callback_query"]` (žr. 3 skyrių), kitaip Telegram mygtukų paspaudimų nesiųs.
+
+## Automobiliai per Telegram
+
+Tik savininkui / administratoriui. Rida, išlaidos ir terminai įrašomi tiesiai į programos duomenis.
+
+| Komanda | Veiksmas |
+|---|---|
+| `/auto` | automobilių sąrašas su šviesoforu (🔴 pasibaigę, 🟠 netrukus, 🟢 gerai) ir mygtukais |
+| `/auto ABC123` | automobilio kortelė: rida, TA, kelių mokestis, draudimas, kasko, tepalai, išlaidos, paskutiniai įrašai |
+| `/auto ABC123 kasko NR-123` | kasko poliso numeris (`draudimas` – draudimo polisas) |
+| `/km ABC123 154300` | atnaujinti ridą (negali būti mažesnė už esamą) |
+| `/remontas ABC123 85 Stabdžių kaladėlės` | įrašyti išlaidą (kaina eurais ir aprašas) |
+| `/ta ABC123 2027-05-14` | techninės apžiūros data |
+| `/tepalai ABC123` | tepalai pakeisti ties dabartine rida |
+| `/atsaukti` | nutraukti pradėtą įvedimą |
+
+Kortelės mygtukai: 🛣 Rida · 🔧 Remontas / išlaida (pasirenkama kategorija, tada rašoma `85 Aprašas`) · 🛢 Tepalai pakeisti · 📅 Terminai (+6 mėn., +1 / +2 metai arba įvesti datą) · 📜 Istorija. Po remonto, tepalų ar datos pakeitimo rodomas mygtukas „↩️ Atšaukti“. Ridos atšaukti negalima (rodmuo negali mažėti).
+
+Dialogas (pvz. po „🛣 Rida“ botas laukia skaičiaus) galioja 10 min. Reikia migracijos `0029_telegram_pending.sql`.

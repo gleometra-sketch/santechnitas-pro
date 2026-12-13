@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { carAlerts, type CarRow } from "@/lib/cars/logic";
 import { monthKey, todayKey } from "@/lib/dates";
 import { esc } from "./core";
+import { AUTO_CALLBACK, handleAutoCallback } from "./auto";
 import { answerCallbackQuery, editReplyMarkup, type InlineKeyboard } from "./api";
 import {
   finish,
@@ -28,7 +29,7 @@ export const REPORT_COMMANDS: readonly string[] = ["siandien", "samatos", "sutar
 const CAR_COLS =
   "id, name, plate, vin, driver_id, active, needs_km, km, km_date, oil_last_km, oil_interval_km, oil_warn_km, reminder_days, inspection_until, road_tax_until, insurance_until, kasko_until, kasko_policy, insurance_policy";
 
-type Scope = { companyId: string; companyName: string };
+export type Scope = { companyId: string; companyName: string; userId: string };
 
 /** Įmonės, kuriose šio pokalbio naudotojas dar yra aktyvus savininkas / administratorius. */
 export async function adminScopes(db: Db, chatId: number): Promise<Scope[]> {
@@ -46,7 +47,7 @@ export async function adminScopes(db: Db, chatId: number): Promise<Scope[]> {
       .maybeSingle();
     if (!m) continue;
     const { data: c } = await db.from("companies").select("name").eq("id", l.company_id).maybeSingle();
-    out.push({ companyId: l.company_id, companyName: c?.name ?? "Įmonė" });
+    out.push({ companyId: l.company_id, companyName: c?.name ?? "Įmonė", userId: l.user_id });
   }
   return out;
 }
@@ -251,6 +252,7 @@ export type CallbackQuery = {
 /** Mygtukas „✅ nupirkta“: atnaujina medžiagą ir pašalina paspaustą mygtuką. */
 export async function handleCallback(db: Db, cq: CallbackQuery): Promise<void> {
   const chatId = cq.message?.chat.id;
+  if (AUTO_CALLBACK.test(cq.data ?? "")) return void (await handleAutoCallback(db, cq));
   const m = /^mp:(.+)$/.exec(cq.data ?? "");
   if (!chatId || cq.message?.chat.type !== "private" || !m || !UUID.test(m[1])) return void (await answerCallbackQuery(cq.id, "Nežinomas veiksmas."));
   const scopes = await adminScopes(db, chatId);

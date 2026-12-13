@@ -50,3 +50,15 @@ export async function editReplyMarkup(chatId: number, messageId: number, markup:
     signal: AbortSignal.timeout(8000),
   }).catch(() => undefined);
 }
+
+/** Pakeičia esamos žinutės tekstą ir mygtukus (nesėkmė, pvz. „message is not modified“, ignoruojama). */
+export async function editMessage(chatId: number, messageId: number, html: string, markup?: InlineKeyboard): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  await fetch(`${API}/bot${token}/editMessageText`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, message_id: messageId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) }),
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined);
+}
