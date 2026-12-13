@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActionContext, isAdmin } from "@/lib/auth/context";
 import { isValidDayKey } from "@/lib/dates";
-import { isLocalUrl, parseNum } from "./logic";
+import { parseNum } from "./logic";
+import { siteUrl } from "@/lib/site";
 import { learnFromItems } from "@/lib/estimates/learn";
 
 export type DocResult = { ok: true; message?: string; id?: string; url?: string; estimateId?: string } | { ok: false; error: string };
@@ -164,11 +165,7 @@ export async function saveDocument(input: unknown): Promise<DocResult> {
 }
 
 async function origin() {
-  // NEXT_PUBLIC_APP_URL įrašomas build metu; jei ten liko localhost, naudojame tikrą svetainės adresą iš užklausos.
-  const env = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (env && !isLocalUrl(env)) return env;
-  const h = await headers();
-  return `https://${h.get("host") ?? "localhost:3000"}`;
+  return siteUrl();
 }
 
 /** Pažymi dokumentą išsiųstu ir grąžina viešą nuorodą klientui. Pakartotinai kviečiama grąžina tą pačią nuorodą. */

@@ -8,6 +8,7 @@
   "observability": { "enabled": true },
   "keep_vars": true,
   "vars": {
+    "SITE_URL": "https://www.darboritmas.lt",
     "TELEGRAM_BOT_USERNAME": "DarboRitmasBot",
     "PADDLE_ENV": "sandbox",
     "PADDLE_CLIENT_TOKEN": "test_a9d5a23c61a3b3c100fc59a5782",

@@ -1,6 +1,7 @@
 import type { ChannelAdapter } from "../notify";
 import { sendMessage } from "@/lib/telegram/api";
 import { clip, esc } from "@/lib/telegram/core";
+import { siteUrl } from "@/lib/site";
 
 // Kur nuveda nuoroda pranešime pagal įvykį (Telegram gauna tik administratoriai).
 const PATH: Record<string, string> = {
@@ -17,7 +18,7 @@ export const telegramAdapter: ChannelAdapter = async ({ supabase, companyId, use
   const chatId = Number(address.chat_id);
   if (!Number.isFinite(chatId)) throw new Error("Telegram chat_id nerastas");
 
-  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const base = siteUrl();
   const link = base && PATH[event] ? `\n<a href="${base}${PATH[event]}">Atidaryti programoje</a>` : "";
   const text = `<b>${esc(payload.title)}</b>${payload.body ? `\n${esc(clip(payload.body, 3000))}` : ""}${link}`;
 

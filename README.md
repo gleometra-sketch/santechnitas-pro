@@ -2,7 +2,7 @@
 
 Darbo laiko, objektų, užduočių, medžiagų, automobilių, sąmatų ir sutarčių valdymo programa statybos, santechnikos ir kitoms komandoms, dirbančioms objektuose. Darbuotojas telefone mato savo darbus, žymi darbo laiką, užsako medžiagas ir rašo (ar diktuoja) pastabas biurui. Administratorius tvarko objektus, darbuotojus, valandas, medžiagas, automobilius, sąmatas ir sutartis.
 
-Programa veikia internete adresu `https://darboritmas.gleometra.workers.dev` (Cloudflare Workers). Kodo saugykla: `gleometra-sketch/santechnitas-pro`.
+Programa veikia internete adresu `https://www.darboritmas.lt` (Cloudflare Workers). Kodo saugykla: `gleometra-sketch/santechnitas-pro`.
 
 ## Technologijos
 
@@ -55,7 +55,7 @@ npm run dev
 
 Į `.env.local` įrašykite Supabase raktus (žr. lentelę žemiau). Atidarykite http://localhost:3000. Kol raktų nėra, rodomas puslapis „Programa dar neprijungta prie Supabase“.
 
-**Dėmesio:** nuoroda `localhost:3000/d/...` veikia tik jūsų kompiuteryje. Klientui siųskite nuorodą iš tikros svetainės (`https://darboritmas.gleometra.workers.dev`).
+**Dėmesio:** nuoroda `localhost:3000/d/...` veikia tik jūsų kompiuteryje. Klientui siųskite nuorodą iš tikros svetainės (`https://www.darboritmas.lt`).
 
 | Komanda | Ką daro |
 |---|---|
@@ -76,7 +76,7 @@ Tikrų raktų į Git nedėkite. Vietoje naudokite `.env.local` (kompiuteryje) ir
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | prisijungimas prie Supabase | `NEXT_PUBLIC_*` įrašomi kompiliuojant, todėl nurodykite ir Cloudflare **Build** kintamuosiuose |
 | `SUPABASE_SERVICE_ROLE_KEY` | serverio užduotys: kliento patvirtinimas per nuorodą, Telegram, pranešimų eilė | slaptas, tik serveryje. Be jo nuoroda `/d/...` neveikia |
-| `NEXT_PUBLIC_APP_URL` | nuorodos klientui ir Telegram žinutėse | pvz. `https://darboritmas.gleometra.workers.dev` (be `/` gale) |
+| `NEXT_PUBLIC_APP_URL` | nuorodos klientui ir Telegram žinutėse | pvz. `https://www.darboritmas.lt` (be `/` gale) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram botas | slapti. `TELEGRAM_BOT_USERNAME` nurodytas `wrangler.jsonc` |
 | `CRON_SECRET` | apsaugo `/api/notifications/dispatch` ir `/api/cars/reminders` | tas pats kaip GitHub secret `CRON_SECRET` |
 | `STRIPE_*` | ateičiai (mokėjimai) | kol kas nenaudojami |
