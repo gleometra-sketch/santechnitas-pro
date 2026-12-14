@@ -5,9 +5,9 @@ import { disconnectTelegram, createTelegramLink } from "@/lib/telegram/actions";
 import { COMMAND_GROUPS } from "@/lib/telegram/commandList";
 import { ghostBtn, Msg, primaryBtn } from "./ui";
 
-type Props = { connected: boolean; username: string | null; categories: { id: string; label: string }[] };
+type Props = { connected: boolean; username: string | null };
 
-export default function TelegramConnect({ connected, username, categories }: Props) {
+export default function TelegramConnect({ connected, username }: Props) {
   const [pending, start] = useTransition();
   const [link, setLink] = useState<{ url: string; minutes: number } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -55,17 +55,6 @@ export default function TelegramConnect({ connected, username, categories }: Pro
       )}
 
       <Msg msg={msg} />
-
-      <div className="border-t border-black/10 pt-4">
-        <p className="mb-2 text-sm font-medium text-muted">Pranešimų kategorijas keičiate botui parašę /pranesimai, /isjungti arba /ijungti (pvz. /isjungti darbas)</p>
-        <ul className="space-y-1 text-sm">
-          {categories.map((c) => (
-            <li key={c.id}>
-              <code className="rounded bg-black/5 px-1.5 py-0.5">{c.id}</code> – {c.label}
-            </li>
-          ))}
-        </ul>
-      </div>
 
       <div className="space-y-4 border-t border-black/10 pt-4">
         <div>

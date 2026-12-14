@@ -5,7 +5,6 @@ import { requireContext } from "@/lib/auth/context";
 import { canUse } from "@/lib/plans";
 import { getPlanUsage } from "@/lib/plans-usage";
 import { createClient } from "@/lib/supabase/server";
-import { CATEGORIES } from "@/lib/telegram/core";
 
 export const dynamic = "force-dynamic";
 
@@ -31,11 +30,7 @@ export default async function TelegramPage() {
           </p>
         </section>
       )}
-      <TelegramConnect
-        connected={!!data}
-        username={data?.telegram_username ?? null}
-        categories={Object.entries(CATEGORIES).map(([id, label]) => ({ id, label }))}
-      />
+      <TelegramConnect connected={!!data} username={data?.telegram_username ?? null} />
     </div>
   );
 }
