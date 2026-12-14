@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { disconnectTelegram, createTelegramLink } from "@/lib/telegram/actions";
+import { COMMAND_GROUPS } from "@/lib/telegram/commandList";
 import { ghostBtn, Msg, primaryBtn } from "./ui";
 
 type Props = { connected: boolean; username: string | null; categories: { id: string; label: string }[] };
@@ -30,7 +31,7 @@ export default function TelegramConnect({ connected, username, categories }: Pro
     <section className="space-y-4 rounded-card bg-white p-4 shadow-card sm:p-5">
       <div>
         <h2 className="text-xl font-extrabold">Telegram pranešimai</h2>
-        <p className="mt-1 text-muted">Gaukite pranešimus telefone, kai darbuotojai pateikia medžiagų poreikį, pastabą ar pradeda / baigia darbą.</p>
+        <p className="mt-1 text-muted">Gaukite pranešimus telefone (medžiagų poreikiai, pastabos, darbo pradžia ir pabaiga, automobilių terminai, sąmatų ir sutarčių atsakymai) ir valdykite įmonę botui rašydami komandas: sąmatos, sutartys, automobiliai, medžiagos.</p>
       </div>
 
       {connected ? (
@@ -56,7 +57,7 @@ export default function TelegramConnect({ connected, username, categories }: Pro
       <Msg msg={msg} />
 
       <div className="border-t border-black/10 pt-4">
-        <p className="mb-2 text-sm font-medium text-muted">Kategorijas keičiate botui parašę /pranesimai</p>
+        <p className="mb-2 text-sm font-medium text-muted">Pranešimų kategorijas keičiate botui parašę /pranesimai, /isjungti arba /ijungti (pvz. /isjungti darbas)</p>
         <ul className="space-y-1 text-sm">
           {categories.map((c) => (
             <li key={c.id}>
@@ -64,6 +65,28 @@ export default function TelegramConnect({ connected, username, categories }: Pro
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="space-y-4 border-t border-black/10 pt-4">
+        <div>
+          <h3 className="text-lg font-extrabold">Boto komandos</h3>
+          <p className="text-sm text-muted">Rašykite botui Telegram'e. Komandų sąrašą ten pat parodo /pagalba.</p>
+        </div>
+        {COMMAND_GROUPS.map((g) => (
+          <div key={g.title}>
+            <p className="text-sm font-bold">
+              {g.title}
+              {g.note && <span className="ml-2 font-normal text-muted">{g.note}</span>}
+            </p>
+            <ul className="mt-1 space-y-1 text-sm">
+              {g.commands.map((c) => (
+                <li key={c.cmd}>
+                  <code className="rounded bg-black/5 px-1.5 py-0.5">{c.cmd}</code> – {c.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
   );
