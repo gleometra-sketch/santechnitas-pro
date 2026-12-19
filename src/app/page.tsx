@@ -2,6 +2,7 @@ import Link from "next/link";
 import Logo from "@/components/Logo";
 import Features from "@/components/marketing/Features";
 import Pricing from "@/components/marketing/Pricing";
+import { getLegal } from "@/lib/legal";
 
 export const metadata = {
   title: "DarboRitmas – objektų kalendorius ir darbo laiko apskaita",
@@ -16,6 +17,7 @@ const bars = [
 ];
 
 export default function Landing() {
+  const legal = getLegal();
   return (
     <div className="bg-white text-navy">
       <header className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-5 py-4 sm:px-8 sm:py-6">
@@ -74,6 +76,18 @@ export default function Landing() {
 
       <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:px-8">
         <Logo size={28} />
+        <address className="w-full not-italic leading-relaxed sm:order-last">
+          <strong className="font-semibold">{legal.name || "DarboRitmas"}</strong>
+          {legal.code ? `, ${legal.codeLabel} ${legal.code}` : ""}
+          {legal.address ? `, ${legal.address}` : ""}
+          {legal.email ? (
+            <>
+              {". El. paštas: "}
+              <a href={`mailto:${legal.email}`} className="underline">{legal.email}</a>
+            </>
+          ) : null}
+          . Mokėjimus tvarko Paddle (Merchant of Record).
+        </address>
         <span className="flex flex-wrap gap-x-5 gap-y-1">
           <Link href="/salygos" className="hover:underline">Naudojimo sąlygos</Link>
           <Link href="/grazinimai" className="hover:underline">Atšaukimas ir grąžinimai</Link>
