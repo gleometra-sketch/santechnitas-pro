@@ -13,7 +13,7 @@ export default function TermsPage() {
       <H2>1. Paslaugos teikėjas</H2>
       <p>
         Paslaugą „DarboRitmas“ (toliau – Paslauga) teikia <strong>{seller}</strong>
-        {legal.code ? `, įmonės kodas ${legal.code}` : ""}
+        {legal.code ? `, ${legal.codeLabel} ${legal.code}` : ""}
         {legal.vat ? `, PVM mokėtojo kodas ${legal.vat}` : ""}
         {legal.address ? `, adresas ${legal.address}` : ""}. Kontaktai: {legal.email || "[EL. PAŠTAS]"}. Sutartį sudarote su {seller}.
       </p>

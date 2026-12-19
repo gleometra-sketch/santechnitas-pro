@@ -18,7 +18,8 @@ Puslapiai rodo jūsų įmonės rekvizitus iš kintamųjų. Įrašykite juos į `
 
 ```jsonc
 "LEGAL_NAME": "UAB Jūsų įmonė",        // TIKSLUS teisinis pavadinimas (Paddle jo reikalauja)
-"LEGAL_CODE": "123456789",
+"LEGAL_CODE": "123456789",            // individualios veiklos kodas (puslapiuose rodoma kaip „individualios veiklos kodas“)
+"LEGAL_CODE_LABEL": "įmonės kodas",     // nebūtina: jei tai UAB ar MB, nurodykite „įmonės kodas“; be šios eilutės rodoma „individualios veiklos kodas“
 "LEGAL_ADDRESS": "Gatvė 1, Vilnius, LT-00000",
 "LEGAL_EMAIL": "info@jusudomenas.lt",
 "LEGAL_VAT": "LT123456789"             // nebūtina

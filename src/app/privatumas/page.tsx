@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <H2>Kas mes</H2>
       <p>
         Duomenų valdytojas dėl paskyrų, atsiskaitymo ir svetainės naudojimo yra <strong>{seller}</strong>
-        {legal.code ? `, įmonės kodas ${legal.code}` : ""}
+        {legal.code ? `, ${legal.codeLabel} ${legal.code}` : ""}
         {legal.address ? `, ${legal.address}` : ""}. Privatumo klausimais: {legal.email || "[EL. PAŠTAS]"}.
         Dėl duomenų, kuriuos į programą įveda jūsų įmonė apie savo darbuotojus ir klientus (darbo laikas, objektai, pastabos), valdytoja yra jūsų įmonė, o mes esame duomenų tvarkytojas.
       </p>

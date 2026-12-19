@@ -5,6 +5,11 @@ import { REFUND_DAYS, getLegal, legalMissing } from "../../src/lib/legal";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
+test("getLegal: kodo pavadinimas pagal numatytąją ir pagal LEGAL_CODE_LABEL", () => {
+  assert.equal(getLegal({ LEGAL_CODE: "1" }).codeLabel, "individualios veiklos kodas");
+  assert.equal(getLegal({ LEGAL_CODE: "1", LEGAL_CODE_LABEL: " įmonės kodas " }).codeLabel, "įmonės kodas");
+});
+
 test("getLegal ir legalMissing: trūkstami privalomi rekvizitai", () => {
   const empty = getLegal({});
   assert.deepEqual(legalMissing(empty), ["LEGAL_NAME", "LEGAL_ADDRESS", "LEGAL_EMAIL"]);
